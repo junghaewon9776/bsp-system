@@ -15284,8 +15284,10 @@ function _bkBudRef(y){ return fbDb.ref('/main/BankBudget/'+y); }
 function _bkBudLoad(y){ if(!BK.bud) BK.bud={}; if(BK.bud[y]!==undefined) return; BK.bud[y]=null; _bkBudRef(y).on('value',function(s){ BK.bud[y]=s.val()||{}; if(typeof CTAB!=="undefined"&&CTAB==="bank"&&(BK_SV==="budget"||BK_SV==="agm")&&!document.getElementById("bkBudEditing")) draw(); }); }
 function _bkAgmLoad(y){ if(!BK.agm) BK.agm={}; if(BK.agm[y]!==undefined) return; BK.agm[y]=null; fbDb.ref('/main/BankAGM/'+y).on('value',function(s){ BK.agm[y]=s.val()||{}; if(typeof CTAB!=="undefined"&&CTAB==="bank"&&BK_SV==="agm"&&!document.getElementById("bkAgmEditing")) draw(); }); }
 // 예산 줄: 앞앞해·앞해 결산 + 저장된 예산 (통장간 이체·이월은 예산 항목 아님)
-function _bkBudRows(Y){
-  var P0=_bkYearCalc(Y-1), P1=_bkYearCalc(Y), B=(BK.bud||{})[Y+1]||{}, out={};
+function _bkBudRows(Y,ak){
+  var sv=BK_SEL; if(ak){ var o={}; _bkAccts().forEach(function(x){ o[x._k]=(x._k===ak); }); BK_SEL=o; }
+  var P0=_bkYearCalc(Y-1), P1=_bkYearCalc(Y); BK_SEL=sv;
+  var BB=(BK.bud||{})[Y+1]||{}, B=ak?(((BB.acc||{})[ak])||{}):BB, out={};
   var SAN=function(x){ return String(x).replace(/[.#$\[\]\/]/g,"_"); };   // 저장 이름은 / . # $ [ ] 가 _ 로 바뀌어 있음 → 같은 항목으로 맞춤
   ["inc","exp"].forEach(function(k){ var ks={}; [P0[k],P1[k]].forEach(function(G){ Object.keys(G).forEach(function(b){ if(!_bkSkip(b)) ks[b]=1; }); });
     Object.keys(B[k]||{}).forEach(function(sb){ if(!Object.keys(ks).some(function(b){ return SAN(b)===sb; })&&!_bkSkip(sb)) ks[sb]=1; });
@@ -15312,7 +15314,7 @@ function _bkBudPlanBox(Y){
 function _bkBudPlanDocWrap(Y){ var ED=(window.__bkBudED||{})[Y+1]; return (ED&&_bkEvtAll().some(function(e){ return +e.yr===Y+1; })?_bkPlanTable(Y,ED):'')+_bkBudgetDoc(Y); }
 function _bkBudgetView(){
   var Y=BK_PY, N=Y+1; _bkBudLoad(N);
-  var D=_bkBudRows(Y), cur=today().slice(0,4)===String(Y)?' <span style="font-size:11px;color:#b45309">(~'+(+today().slice(5,7))+'월)</span>':'';
+  var A=_bkBudAccts(), cur=today().slice(0,4)===String(Y)?' <span style="font-size:11px;color:#b45309">(~'+(+today().slice(5,7))+'월)</span>':'';
   var td='border:1px solid #94a3b8;padding:5px 7px', n=td+';text-align:right', th=td+';background:#1e293b;color:#fff;text-align:center';
   var h='<div id="bkBudEditing" style="background:#fff;border:1px solid #cbd5e1;border-radius:10px;padding:14px">';
   h+='<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px"><b style="font-size:18px;flex:1">📋 '+N+'년도 예산안 <span style="font-size:13px;color:#475569;font-weight:600">'+(Y-1)+'·'+Y+'년 결산과 나란히 — 연도는 위 ◀ ▶ (결산연도 '+Y+')</span></b>';
@@ -15320,59 +15322,93 @@ function _bkBudgetView(){
   h+='<button class="btn" style="background:#1d4ed8;color:#fff;font-weight:900" onclick="_bkBudSave('+N+')">💾 저장</button><button class="btn btn-s" style="background:#15803d;color:#fff;font-weight:800" onclick="_bkDocXlsx(_bkBudPlanDocWrap('+Y+'),\''+N+'년도_예산안\')">📗 엑셀</button><button class="btn btn-s" style="background:#334155;color:#fff;font-weight:800" onclick="_bkDocPrint(_bkBudPlanDocWrap('+Y+'),\'portrait\')">🖨 인쇄</button></div>';
   h+=_bkBudPlanBox(Y);
   var sumOf=function(L,f){ var s=0; L.forEach(function(r){ s+=Number(r[f])||0; }); return s; };
-  var bi=sumOf(D.inc,"amt"), be=sumOf(D.exp,"amt");
-  h+='<div style="font-weight:900;margin:6px 0 4px">□ 🏦 청년회 통장 예산 <span style="font-size:12px;font-weight:600;color:#475569">(청년회 자체 살림 — 실제 통장 기준)</span></div><table style="border-collapse:collapse;width:100%;max-width:640px;font-size:14px"><tr><td style="'+th+'">구분</td><td style="'+th+'">금액</td><td style="'+th+'">비고</td></tr>';
-  h+='<tr><td style="'+td+';font-weight:700">전년도 이월금 (예상)</td><td style="'+n+'"><input id="bkBudCarry" value="'+_cm(String(D.carry))+'" oninput="this.value=_cm(this.value);_bkBudTot()" style="width:130px;text-align:right;padding:4px;font-weight:800"></td><td style="'+td+';font-size:12px;color:#475569">지금 통장 잔액 합계 '+fm(D.carryCalc)+'원 (연말까지 바뀔 수 있어요)</td></tr>';
-  h+='<tr><td style="'+td+';font-weight:700">수입 예산</td><td style="'+n+'" id="bkBudTI">'+fm(bi)+'</td><td style="'+td+'"></td></tr><tr style="background:#f1f5f9;font-weight:800"><td style="'+td+'">재원 합계</td><td style="'+n+'" id="bkBudTR">'+fm(D.carry+bi)+'</td><td style="'+td+'"></td></tr>';
-  h+='<tr><td style="'+td+';font-weight:700">지출 예산</td><td style="'+n+'" id="bkBudTE">'+fm(be)+'</td><td style="'+td+'"></td></tr><tr style="background:#dbeafe;font-weight:900"><td style="'+td+'">예비비 (재원 − 지출)</td><td style="'+n+'" id="bkBudTV">'+fm(D.carry+bi-be)+'</td><td style="'+td+';font-size:12px;color:#475569">남는 돈 — 0보다 작으면 지출 예산이 많은 거예요</td></tr></table>';
-  [["inc","수입","#166534"],["exp","지출","#b91c1c"]].forEach(function(x){
-    var L=D[x[0]];
-    h+='<div style="font-weight:900;margin:16px 0 4px;color:'+x[2]+'">□ '+x[1]+' 예산</div><div style="overflow-x:auto"><table style="border-collapse:collapse;width:100%;font-size:13.5px;min-width:760px"><tr><td style="'+th+'">대분류</td><td style="'+th+'">'+(Y-1)+' 결산</td><td style="'+th+'">'+Y+' 결산'+cur+'</td><td style="'+th+';background:#1d4ed8">'+N+' 예산안</td><td style="'+th+'">증감 (전년 대비)</td><td style="'+th+'">산출근거·비고</td></tr>';
-    L.forEach(function(r,i){ var a=(r.amt==null?"":r.amt);
-      h+='<tr><td style="'+td+';font-weight:700">'+esc(r.b)+'</td><td style="'+n+';color:#475569">'+(r.y0?fm(r.y0):'-')+'</td><td style="'+n+'">'+(r.y1?fm(r.y1):'-')+'</td><td style="'+n+';background:#eff6ff"><input class="bkBudAmt" data-k="'+x[0]+'" data-b="'+esc(r.b)+'" data-y1="'+r.y1+'" value="'+_cm(String(a))+'" oninput="this.value=_cm(this.value);_bkBudTot()" style="width:120px;text-align:right;padding:4px;font-weight:800"></td><td style="'+n+'" class="bkBudDiff">'+(a===""?'':_bkDiff(Number(a)-r.y1))+'</td><td style="'+td+'"><input class="bkBudMemo" data-k="'+x[0]+'" data-b="'+esc(r.b)+'" value="'+esc(r.memo)+'" placeholder="예: 20명 × 20,000 × 12개월" style="width:100%;box-sizing:border-box;padding:4px"></td></tr>'; });
-    h+='<tr><td style="'+td+'" colspan="6"><input id="bkBudNew_'+x[0]+'" list="bkBigDL" placeholder="＋ '+x[1]+' 항목(대분류) 추가 — 이름 넣고 Enter" onkeydown="if(event.key===\'Enter\')_bkBudAdd(\''+x[0]+'\','+N+')" style="padding:5px;width:320px"></td></tr>';
-    h+='<tr style="background:#f1f5f9;font-weight:900"><td style="'+td+'">'+x[1]+' 합계</td><td style="'+n+'">'+fm(sumOf(L,"y0"))+'</td><td style="'+n+'">'+fm(sumOf(L,"y1"))+'</td><td style="'+n+'" id="bkBudSum_'+x[0]+'">'+fm(sumOf(L,"amt"))+'</td><td style="'+n+'"></td><td style="'+td+'"></td></tr></table></div>';
+  A.forEach(function(a,ai){
+    var D=_bkBudRows(Y,a._k), bi=sumOf(D.inc,"amt"), be=sumOf(D.exp,"amt");
+    h+='<div class="bkBudAcc" data-a="'+esc(a._k)+'" data-i="'+ai+'" style="border:2px solid #93c5fd;border-radius:10px;padding:10px 12px;margin:14px 0">';
+    h+='<div style="font-weight:900;font-size:16px;margin:0 0 6px">□ 🏦 '+esc(a.nm)+' 예산 <span style="font-size:12px;font-weight:600;color:#475569">(실제 통장 기준)</span></div><table style="border-collapse:collapse;width:100%;max-width:640px;font-size:14px"><tr><td style="'+th+'">구분</td><td style="'+th+'">금액</td><td style="'+th+'">비고</td></tr>';
+    h+='<tr><td style="'+td+';font-weight:700">전년도 이월금 (예상)</td><td style="'+n+'"><input id="bkBudCarry_'+ai+'" value="'+_cm(String(D.carry))+'" oninput="this.value=_cm(this.value);_bkBudTot()" style="width:130px;text-align:right;padding:4px;font-weight:800"></td><td style="'+td+';font-size:12px;color:#475569">지금 통장 잔액 '+fm(D.carryCalc)+'원 (연말까지 바뀔 수 있어요)</td></tr>';
+    h+='<tr><td style="'+td+';font-weight:700">수입 예산</td><td style="'+n+'" id="bkBudTI_'+ai+'">'+fm(bi)+'</td><td style="'+td+'"></td></tr><tr style="background:#f1f5f9;font-weight:800"><td style="'+td+'">재원 합계</td><td style="'+n+'" id="bkBudTR_'+ai+'">'+fm(D.carry+bi)+'</td><td style="'+td+'"></td></tr>';
+    h+='<tr><td style="'+td+';font-weight:700">지출 예산</td><td style="'+n+'" id="bkBudTE_'+ai+'">'+fm(be)+'</td><td style="'+td+'"></td></tr><tr style="background:#dbeafe;font-weight:900"><td style="'+td+'">예비비 (재원 − 지출)</td><td style="'+n+'" id="bkBudTV_'+ai+'">'+fm(D.carry+bi-be)+'</td><td style="'+td+';font-size:12px;color:#475569">남는 돈 — 0보다 작으면 지출 예산이 많은 거예요</td></tr></table>';
+    [["inc","수입","#166534"],["exp","지출","#b91c1c"]].forEach(function(x){
+      var L=D[x[0]];
+      h+='<div style="font-weight:900;margin:14px 0 4px;color:'+x[2]+'">'+esc(a.nm)+' — '+x[1]+' 예산</div><div style="overflow-x:auto"><table style="border-collapse:collapse;width:100%;font-size:13.5px;min-width:760px"><tr><td style="'+th+'">대분류</td><td style="'+th+'">'+(Y-1)+' 결산</td><td style="'+th+'">'+Y+' 결산'+cur+'</td><td style="'+th+';background:#1d4ed8">'+N+' 예산안</td><td style="'+th+'">증감 (전년 대비)</td><td style="'+th+'">산출근거·비고</td></tr>';
+      L.forEach(function(r){ var av=(r.amt==null?"":r.amt);
+        h+='<tr><td style="'+td+';font-weight:700">'+esc(r.b)+'</td><td style="'+n+';color:#475569">'+(r.y0?fm(r.y0):'-')+'</td><td style="'+n+'">'+(r.y1?fm(r.y1):'-')+'</td><td style="'+n+';background:#eff6ff"><input class="bkBudAmt" data-a="'+esc(a._k)+'" data-i="'+ai+'" data-k="'+x[0]+'" data-b="'+esc(r.b)+'" data-y1="'+r.y1+'" value="'+_cm(String(av))+'" oninput="this.value=_cm(this.value);_bkBudTot()" style="width:120px;text-align:right;padding:4px;font-weight:800"></td><td style="'+n+'" class="bkBudDiff">'+(av===""?'':_bkDiff(Number(av)-r.y1))+'</td><td style="'+td+'"><input class="bkBudMemo" data-a="'+esc(a._k)+'" data-k="'+x[0]+'" data-b="'+esc(r.b)+'" value="'+esc(r.memo)+'" placeholder="예: 20명 × 20,000 × 12개월" style="width:100%;box-sizing:border-box;padding:4px"></td></tr>'; });
+      h+='<tr><td style="'+td+'" colspan="6"><input id="bkBudNew_'+x[0]+'_'+ai+'" list="bkBigDL" placeholder="＋ '+x[1]+' 항목(대분류) 추가 — 이름 넣고 Enter" onkeydown="if(event.key===\'Enter\')_bkBudAdd(\''+x[0]+'\','+N+','+ai+')" style="padding:5px;width:320px"></td></tr>';
+      h+='<tr style="background:#f1f5f9;font-weight:900"><td style="'+td+'">'+x[1]+' 합계</td><td style="'+n+'">'+fm(sumOf(L,"y0"))+'</td><td style="'+n+'">'+fm(sumOf(L,"y1"))+'</td><td style="'+n+'" id="bkBudSum_'+x[0]+'_'+ai+'">'+fm(sumOf(L,"amt"))+'</td><td style="'+n+'"></td><td style="'+td+'"></td></tr></table></div>';
+    });
+    h+='</div>';
   });
-  h+='<div style="font-size:12px;color:#64748b;margin-top:8px">「통장간 이체」·「이월」은 예산 항목이 아니라서 빠져요. 칸을 고친 뒤 꼭 💾 저장을 눌러 주세요. 결산 금액은 '+esc(_bkAccts().filter(function(a){ return !BK_SEL||BK_SEL[a._k]!==false; }).map(function(a){ return a.nm; }).join(', '))+' 기준이에요.</div>';
+  if(A.length>1) h+='<div style="font-weight:900;font-size:16px;margin:14px 0 6px">□ 통장 합계 ('+esc(A.map(function(a){ return a.nm; }).join(' + '))+')</div><div id="bkBudAll">'+_bkBudAllTable(N,A,function(ai){ return _bkBudTotOf(ai); })+'</div>';
+  h+='<div style="font-size:12px;color:#64748b;margin-top:8px">통장마다 따로 저장돼요 · 「통장간 이체」·「이월」은 예산 항목이 아니라서 빠져요 · 칸을 고친 뒤 꼭 💾 저장을 눌러 주세요 · 통장 고르기는 정산보고서 화면 위 통장 체크</div>';
   return h+'</div>';
+}
+// 예산안 대상 통장 (정산보고서에서 고른 통장)
+function _bkBudAccts(){ return _bkAccts().filter(function(a){ return !BK_SEL||BK_SEL[a._k]!==false; }); }
+// 화면 칸에서 통장 하나 합계 {carry, inc, exp}
+function _bkBudTotOf(ai){
+  var s={carry:Number(String((document.getElementById("bkBudCarry_"+ai)||{}).value||"").replace(/,/g,""))||0,inc:0,exp:0};
+  document.querySelectorAll('.bkBudAmt[data-i="'+ai+'"]').forEach(function(e){ s[e.getAttribute("data-k")]+=Number(String(e.value).replace(/,/g,""))||0; });
+  return s;
+}
+// 통장 합계 표 (읽기 전용): tot(ai) → {carry,inc,exp}
+function _bkBudAllTable(N,A,tot,print){
+  var td='border:1px solid '+(print?'#000':'#94a3b8')+';padding:5px 7px', n=td+';text-align:right', th=td+(print?';background:#f1f5f9;font-weight:700':';background:#1e293b;color:#fff')+';text-align:center', T={carry:0,inc:0,exp:0};
+  var h='<table style="border-collapse:collapse;width:100%;font-size:13px"><tr><td style="'+th+'">통장</td><td style="'+th+'">전년도 이월금</td><td style="'+th+'">수입 예산</td><td style="'+th+'">재원 합계</td><td style="'+th+'">지출 예산</td><td style="'+th+'">예비비</td></tr>';
+  A.forEach(function(a,ai){ var s=tot(ai); T.carry+=s.carry; T.inc+=s.inc; T.exp+=s.exp;
+    h+='<tr><td style="'+td+';font-weight:700">'+esc(a.nm)+'</td><td style="'+n+'">'+fm(s.carry)+'</td><td style="'+n+'">'+fm(s.inc)+'</td><td style="'+n+'">'+fm(s.carry+s.inc)+'</td><td style="'+n+'">'+fm(s.exp)+'</td><td style="'+n+';font-weight:800">'+fm(s.carry+s.inc-s.exp)+'</td></tr>'; });
+  h+='<tr style="font-weight:900;background:'+(print?'#f1f5f9':'#dbeafe')+'"><td style="'+td+';text-align:center">합 계</td><td style="'+n+'">'+fm(T.carry)+'</td><td style="'+n+'">'+fm(T.inc)+'</td><td style="'+n+'">'+fm(T.carry+T.inc)+'</td><td style="'+n+'">'+fm(T.exp)+'</td><td style="'+n+'">'+fm(T.carry+T.inc-T.exp)+'</td></tr></table>';
+  return h+'<div style="font-size:11.5px;color:#475569;margin-top:4px">통장끼리 옮기는 돈이 있으면 합계 수입·지출에 둘 다 들어갈 수 있어요</div>';
 }
 function _bkDiff(d){ return '<span style="color:'+(d>0?'#1d4ed8':d<0?'#b91c1c':'#475569')+';font-weight:700">'+(d>0?'▲':d<0?'▼':'')+fm(Math.abs(d))+'</span>'; }
 function _bkBudTot(){
-  var s={inc:0,exp:0}; document.querySelectorAll(".bkBudAmt").forEach(function(e){ var v=Number(String(e.value).replace(/,/g,""))||0; s[e.getAttribute("data-k")]+=v; var dc=e.parentNode.nextSibling; if(dc) dc.innerHTML=e.value===""?"":_bkDiff(v-(Number(e.getAttribute("data-y1"))||0)); });
-  var c=Number(String((document.getElementById("bkBudCarry")||{}).value||"").replace(/,/g,""))||0, st=function(id,v){ var el=document.getElementById(id); if(el) el.textContent=fm(v); };
-  st("bkBudSum_inc",s.inc); st("bkBudSum_exp",s.exp); st("bkBudTI",s.inc); st("bkBudTE",s.exp); st("bkBudTR",c+s.inc); st("bkBudTV",c+s.inc-s.exp);
+  var A=_bkBudAccts(), st=function(id,v){ var el=document.getElementById(id); if(el) el.textContent=fm(v); };
+  document.querySelectorAll(".bkBudAmt").forEach(function(e){ var v=Number(String(e.value).replace(/,/g,""))||0, dc=e.parentNode.nextSibling; if(dc) dc.innerHTML=e.value===""?"":_bkDiff(v-(Number(e.getAttribute("data-y1"))||0)); });
+  A.forEach(function(a,ai){ var s=_bkBudTotOf(ai); st("bkBudSum_inc_"+ai,s.inc); st("bkBudSum_exp_"+ai,s.exp); st("bkBudTI_"+ai,s.inc); st("bkBudTE_"+ai,s.exp); st("bkBudTR_"+ai,s.carry+s.inc); st("bkBudTV_"+ai,s.carry+s.inc-s.exp); });
+  var al=document.getElementById("bkBudAll"); if(al) al.innerHTML=_bkBudAllTable(BK_PY+1,A,function(ai){ return _bkBudTotOf(ai); });
 }
+// 그해 결산을 통장별로 채우기
 function _bkBudFill(y){
-  var R=_bkYearCalc(y), n=0;
-  document.querySelectorAll(".bkBudAmt").forEach(function(e){ var G=R[e.getAttribute("data-k")], b=e.getAttribute("data-b"); e.value=_cm(String((G[b]||{})._t||0)); n++; });
-  _bkBudTot(); toast(y+"년 결산 금액으로 "+n+"칸 채웠어요 — 고친 뒤 💾 저장");
+  var cache={}, n=0, sv=BK_SEL, all=_bkAccts();
+  document.querySelectorAll(".bkBudAmt").forEach(function(e){ var ak=e.getAttribute("data-a");
+    if(!cache[ak]){ var o={}; all.forEach(function(x){ o[x._k]=(x._k===ak); }); BK_SEL=o; cache[ak]=_bkYearCalc(y); BK_SEL=sv; }
+    var G=cache[ak][e.getAttribute("data-k")], b=e.getAttribute("data-b"); e.value=_cm(String((G[b]||{})._t||0)); n++; });
+  _bkBudTot(); toast(y+"년 결산 금액으로 통장별 "+n+"칸 채웠어요 — 고친 뒤 💾 저장");
 }
 function _bkBudRound(){ document.querySelectorAll(".bkBudAmt").forEach(function(e){ if(e.value==="") return; var v=Number(String(e.value).replace(/,/g,""))||0; e.value=_cm(String(Math.round(v/10000)*10000)); }); _bkBudTot(); toast("만원 단위로 반올림했어요 — 💾 저장"); }
-function _bkBudCollect(){
-  var o={carry:Number(String((document.getElementById("bkBudCarry")||{}).value||"").replace(/,/g,""))||0, inc:{}, exp:{}};
-  document.querySelectorAll(".bkBudAmt").forEach(function(e){ var k=e.getAttribute("data-k"), b=e.getAttribute("data-b"); if(e.value==="") return; (o[k][b.replace(/[.#$\[\]\/]/g,"_")]=o[k][b.replace(/[.#$\[\]\/]/g,"_")]||{}).amt=Number(String(e.value).replace(/,/g,""))||0; });
-  document.querySelectorAll(".bkBudMemo").forEach(function(e){ var k=e.getAttribute("data-k"), b=e.getAttribute("data-b").replace(/[.#$\[\]\/]/g,"_"); if(e.value.trim()){ (o[k][b]=o[k][b]||{amt:0}).memo=e.value.trim(); } });
-  return o;
+// 저장 모양: {acc:{통장키:{carry,inc,exp}}} — 화면에 없는 통장 예산은 그대로 둠
+function _bkBudCollect(N){
+  var SAN=function(b){ return b.replace(/[.#$\[\]\/]/g,"_"); }, old=((BK.bud||{})[N]||{}).acc||{}, acc=JSON.parse(JSON.stringify(old));
+  _bkBudAccts().forEach(function(a,ai){
+    var o={carry:Number(String((document.getElementById("bkBudCarry_"+ai)||{}).value||"").replace(/,/g,""))||0, inc:{}, exp:{}};
+    document.querySelectorAll('.bkBudAmt[data-i="'+ai+'"]').forEach(function(e){ var k=e.getAttribute("data-k"), b=SAN(e.getAttribute("data-b")); if(e.value==="") return; (o[k][b]=o[k][b]||{}).amt=Number(String(e.value).replace(/,/g,""))||0; });
+    document.querySelectorAll('.bkBudMemo[data-a="'+a._k.replace(/"/g,'\\"')+'"]').forEach(function(e){ var k=e.getAttribute("data-k"), b=SAN(e.getAttribute("data-b")); if(e.value.trim()){ (o[k][b]=o[k][b]||{amt:0}).memo=e.value.trim(); } });
+    acc[a._k]=o;
+  });
+  return {acc:acc};
 }
-function _bkBudSave(N){ var o=_bkBudCollect(); _bkBudRef(N).set(o).then(function(){ toast("💾 "+N+"년도 예산안 저장"); draw(); }); }
-function _bkBudAdd(k,N){ var e=document.getElementById("bkBudNew_"+k), v=(e&&e.value||"").trim(); if(!v) return; var o=_bkBudCollect(); (o[k][v.replace(/[.#$\[\]\/]/g,"_")]=o[k][v.replace(/[.#$\[\]\/]/g,"_")]||{}).amt=0; _bkBudRef(N).set(o).then(function(){ toast("＋ "+v+" 추가 — 금액 넣고 💾 저장"); }); }
-// 예산안 인쇄용 문서 (저장된 값 기준)
+function _bkBudSave(N){ var o=_bkBudCollect(N); _bkBudRef(N).set(o).then(function(){ toast("💾 "+N+"년도 예산안 저장 (통장별)"); draw(); }); }
+function _bkBudAdd(k,N,ai){ var e=document.getElementById("bkBudNew_"+k+"_"+ai), v=(e&&e.value||"").trim(); if(!v) return; var o=_bkBudCollect(N), a=_bkBudAccts()[ai]; if(!a) return; var B=o.acc[a._k], key=v.replace(/[.#$\[\]\/]/g,"_"); (B[k][key]=B[k][key]||{}).amt=0; _bkBudRef(N).set(o).then(function(){ toast("＋ "+a.nm+" — "+v+" 추가 · 금액 넣고 💾 저장"); }); }
+// 예산안 인쇄용 문서 (저장된 값 기준) — 통장별 + 합계
 function _bkBudgetDoc(Y){
-  var N=Y+1, D=_bkBudRows(Y), td='border:1px solid #000;padding:4px 6px', n=td+';text-align:right', th=td+';background:#f1f5f9;text-align:center;font-weight:700';
-  var s=function(L,f){ var t=0; L.forEach(function(r){ t+=Number(r[f])||0; }); return t; }, bi=s(D.inc,"amt"), be=s(D.exp,"amt");
+  var N=Y+1, A=_bkBudAccts(), td='border:1px solid #000;padding:4px 6px', n=td+';text-align:right', th=td+';background:#f1f5f9;text-align:center;font-weight:700';
+  var s=function(L,f){ var t=0; L.forEach(function(r){ t+=Number(r[f])||0; }); return t; }, TOT=[];
   var h='<div class="bkRep"><div style="text-align:center;font-size:24px;font-weight:900;margin:4px 0 14px">'+N+'년도 예산(안)</div>';
-  h+='<div style="font-weight:800;margin:6px 0 2px">□ 🏦 청년회 통장 예산 <span style="font-size:12px;font-weight:600;color:#475569">(청년회 자체 살림 — 실제 통장 기준)</span></div><div style="text-align:right;font-size:11.5px">(단위:원)</div><table style="border-collapse:collapse;width:100%;font-size:13px"><tr><td style="'+th+'">전년도 이월금</td><td style="'+th+'">수입 예산</td><td style="'+th+'">재원 합계</td><td style="'+th+'">지출 예산</td><td style="'+th+'">예비비</td></tr><tr><td style="'+n+'">'+fm(D.carry)+'</td><td style="'+n+'">'+fm(bi)+'</td><td style="'+n+';font-weight:800">'+fm(D.carry+bi)+'</td><td style="'+n+'">'+fm(be)+'</td><td style="'+n+';font-weight:800">'+fm(D.carry+bi-be)+'</td></tr></table>';
-  [["inc","수입"],["exp","지출"]].forEach(function(x){ var L=D[x[0]].filter(function(r){ return r.amt!=null||r.y1||r.y0; });
-    h+='<div style="font-weight:800;margin:14px 0 2px">□ '+x[1]+' 예산</div><div style="text-align:right;font-size:11.5px">(단위:원)</div><table style="border-collapse:collapse;width:100%;font-size:12.5px"><tr><td style="'+th+'">항 목</td><td style="'+th+'">'+(Y-1)+'년 결산</td><td style="'+th+'">'+Y+'년 결산</td><td style="'+th+'">'+N+'년 예산(안)</td><td style="'+th+'">증 감</td><td style="'+th+'">산출근거·비고</td></tr>';
-    L.forEach(function(r){ var a=Number(r.amt)||0, d=a-r.y1; h+='<tr><td style="'+td+'">'+esc(r.b)+'</td><td style="'+n+'">'+(r.y0?fm(r.y0):'-')+'</td><td style="'+n+'">'+(r.y1?fm(r.y1):'-')+'</td><td style="'+n+';font-weight:800">'+fm(a)+'</td><td style="'+n+'">'+(d>0?'▲':d<0?'▼':'')+fm(Math.abs(d))+'</td><td style="'+td+';font-size:11.5px">'+esc(r.memo)+'</td></tr>'; });
-    h+='<tr style="font-weight:900;background:#f1f5f9"><td style="'+td+';text-align:center">합 계</td><td style="'+n+'">'+fm(s(L,"y0"))+'</td><td style="'+n+'">'+fm(s(L,"y1"))+'</td><td style="'+n+'">'+fm(s(L,"amt"))+'</td><td style="'+n+'"></td><td style="'+td+'"></td></tr></table>'; });
+  A.forEach(function(a){
+    var D=_bkBudRows(Y,a._k), bi=s(D.inc,"amt"), be=s(D.exp,"amt"); TOT.push({carry:D.carry,inc:bi,exp:be});
+    h+='<div style="font-weight:800;margin:10px 0 2px;font-size:15px">□ 🏦 '+esc(a.nm)+' 예산</div><div style="text-align:right;font-size:11.5px">(단위:원)</div><table style="border-collapse:collapse;width:100%;font-size:13px"><tr><td style="'+th+'">전년도 이월금</td><td style="'+th+'">수입 예산</td><td style="'+th+'">재원 합계</td><td style="'+th+'">지출 예산</td><td style="'+th+'">예비비</td></tr><tr><td style="'+n+'">'+fm(D.carry)+'</td><td style="'+n+'">'+fm(bi)+'</td><td style="'+n+';font-weight:800">'+fm(D.carry+bi)+'</td><td style="'+n+'">'+fm(be)+'</td><td style="'+n+';font-weight:800">'+fm(D.carry+bi-be)+'</td></tr></table>';
+    [["inc","수입"],["exp","지출"]].forEach(function(x){ var L=D[x[0]].filter(function(r){ return r.amt!=null||r.y1||r.y0; }); if(!L.length) return;
+      h+='<div style="font-weight:800;margin:10px 0 2px">'+esc(a.nm)+' — '+x[1]+' 예산</div><table style="border-collapse:collapse;width:100%;font-size:12px"><tr><td style="'+th+'">항 목</td><td style="'+th+'">'+(Y-1)+'년 결산</td><td style="'+th+'">'+Y+'년 결산</td><td style="'+th+'">'+N+'년 예산(안)</td><td style="'+th+'">증 감</td><td style="'+th+'">산출근거·비고</td></tr>';
+      L.forEach(function(r){ var av=Number(r.amt)||0, d=av-r.y1; h+='<tr><td style="'+td+'">'+esc(r.b)+'</td><td style="'+n+'">'+(r.y0?fm(r.y0):'-')+'</td><td style="'+n+'">'+(r.y1?fm(r.y1):'-')+'</td><td style="'+n+';font-weight:800">'+fm(av)+'</td><td style="'+n+'">'+(d>0?'▲':d<0?'▼':'')+fm(Math.abs(d))+'</td><td style="'+td+';font-size:11px">'+esc(r.memo)+'</td></tr>'; });
+      h+='<tr style="font-weight:900;background:#f1f5f9"><td style="'+td+';text-align:center">합 계</td><td style="'+n+'">'+fm(s(L,"y0"))+'</td><td style="'+n+'">'+fm(s(L,"y1"))+'</td><td style="'+n+'">'+fm(s(L,"amt"))+'</td><td style="'+n+'"></td><td style="'+td+'"></td></tr></table>'; });
+  });
+  if(A.length>1) h+='<div style="font-weight:800;margin:14px 0 2px;font-size:15px">□ 통장 합계</div>'+_bkBudAllTable(N,A,function(ai){ return TOT[ai]; },true);
   return h+'</div>';
 }
 // 공용: 문서 인쇄·엑셀
-function _bkDocPrint(html,orient){
-  var css='@page{size:A4 '+(orient||'portrait')+';margin:12mm}body{font-family:"맑은 고딕","Malgun Gothic",sans-serif;margin:0;color:#000}tr{page-break-inside:avoid}.pg{page-break-after:always}.pg:last-child{page-break-after:auto}.bar{padding:8px}.bar button{font-size:15px;padding:8px 16px;background:#1d4ed8;color:#fff;border:none;border-radius:6px;cursor:pointer}@media print{.bar,.noprint{display:none}}';
-  var w=window.open("","_blank","width=900,height=1000"); if(!w){ toast("팝업이 막혔어요 — 허용 후 다시",true); return; }
-  w.document.open(); w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>&#8203;</title><style>'+css+'</style></head><body><div class="bar"><button onclick="window.print()">🖨️ 인쇄 / PDF 저장</button></div>'+html+'</body></html>'); w.document.close();
+function _bkDocPrint(html,orient,title){
+  var t=title||((/<div[^>]*font-size:2[0-9]px[^>]*>([^<]{2,60})<\/div>/.exec(html)||[])[1])||"문서";
+  return _docPrint({ title: t, html: html, landscape: orient==="landscape", key: "bkdoc" });
 }
 function _bkDocXlsx(html,name){ window._bkXlsxHtml=html; window._bkXlsxName=name; return _bkReportXlsx(); }
 
@@ -16243,30 +16279,49 @@ function _bkReportPrint(){
 
 // ───────── 🖨 문서 인쇄 창 (정산서 공통) — 크기 확대/축소 · 여백 · 「한 장 줄이기」 · 한글(.doc) 받기 · 표 선 진하게 ─────────
 function _docPrintBoot(KEY, ORI, TTL){
-  var Z = 100, M = 12, SD = false, SP = false, W = ORI === "landscape" ? 297 : 210, H = ORI === "landscape" ? 210 : 297;
-  try { var sv = JSON.parse(localStorage.getItem(KEY) || "{}"); if(sv.z) Z = sv.z; if(sv.m != null) M = sv.m; SD = !!sv.sd; SP = !!sv.sp; } catch(e){}
+  var Z = 100, M = 12, SD = false, SP = false, SB = false, W, H;
+  try { var sv = JSON.parse(localStorage.getItem(KEY) || "{}"); if(sv.z) Z = sv.z; if(sv.m != null) M = sv.m; SD = !!sv.sd; SP = !!sv.sp; SB = !!sv.sb; if(sv.o) ORI = sv.o; } catch(e){}
+  (function(){ var D = document.getElementById("doc"); if(!D) return;
+    // 표 바로 위 제목·(단위) 줄을 한 묶음(kw)으로 → 페이지 끝에 제목만 남지 않고 표 첫 줄들과 같이 넘어감
+    var isHd = function(e){ if(!e || e.tagName !== "DIV" || e.querySelector("table") || e.classList.contains("kw")) return false; var t = (e.textContent || "").trim(); if(!t || t.length > 160) return false;
+      return /^[□▣■◆]/.test(t) || /^\(?단위/.test(t) || (+getComputedStyle(e).fontWeight || 400) >= 700; };
+    [].forEach.call(D.querySelectorAll("table"), function(t){ if(t.parentNode.closest("table")) return;
+      var tg = t; while(tg.parentNode !== D && tg.parentNode.tagName === "DIV" && tg.parentNode.children.length === 1) tg = tg.parentNode;
+      var hs = [], q = tg.previousElementSibling; while(hs.length < 3 && isHd(q)){ hs.unshift(q); q = q.previousElementSibling; }
+      if(!hs.length) return; var k = document.createElement("div"); k.className = "kw"; hs[0].parentNode.insertBefore(k, hs[0]); hs.forEach(function(x){ k.appendChild(x); }); });
+    // 표 제목(□·▣) 중 앞에 표가 있는 것 = 「표마다 새 페이지」 때 여기서 끊음
+    [].forEach.call(D.querySelectorAll("div"), function(e){ var t = (e.textContent || "").trim(); if(!/^[□▣]/.test(t) || e.querySelector("table") || t.length > 160) return;
+      var box = e.closest(".pg") || D, tb = box.querySelectorAll("table"), before = false, m = e.parentNode.classList.contains("kw") ? e.parentNode : e;
+      for(var i = 0; i < tb.length; i++){ if(tb[i].compareDocumentPosition(e) & 4){ before = true; break; } }
+      if(before) m.classList.add("sbk"); }); })();
   var td = new Date(), DT = td.getFullYear() + "-" + ("0" + (td.getMonth() + 1)).slice(-2) + "-" + ("0" + td.getDate()).slice(-2);
   var $ = function(id){ return document.getElementById(id); };
   function px(mm){ return mm * 96 / 25.4; }
   function ap(){
+    W = ORI === "landscape" ? 297 : 210; H = ORI === "landscape" ? 210 : 297;
     var nb = '"\\a0"';
     $("pg").textContent = "@page{size:A4 " + ORI + ";margin:" + M + "mm;"
       + "@top-left{content:" + nb + "}@top-center{content:" + nb + "}@top-right{content:" + nb + "}"
       + "@bottom-left{content:" + (SD ? '"출력일자 ' + DT + '"' : nb) + ";font-size:9pt;color:#000}"
       + "@bottom-center{content:" + nb + "}"
       + "@bottom-right{content:" + (SP ? 'counter(page) " / " counter(pages)' : nb) + ";font-size:9pt;color:#000}}";
-    $("cd").checked = SD; $("cp").checked = SP;
+    $("cd").checked = SD; $("cp").checked = SP; if($("cb")) $("cb").checked = SB; document.body.classList.toggle("sb", SB);
+    if($("ov")) $("ov").textContent = ORI === "landscape" ? "↔ 가로" : "↕ 세로";
     var d = $("doc"), pw = px(W - 2 * M);
     d.style.zoom = Z / 100; d.style.width = (pw / (Z / 100)) + "px";
+    // 종이보다 넓은 표는 그 표만 줄여서 잘리지 않게
+    [].forEach.call(d.querySelectorAll("table"), function(t){ t.style.zoom = ""; });
+    [].forEach.call(d.querySelectorAll("table"), function(t){ if(t.parentNode.closest && t.parentNode.closest("table")) return; var cw = t.parentNode.clientWidth, tw = t.scrollWidth; if(cw && tw > cw + 1) t.style.zoom = Math.max(0.5, cw / tw).toFixed(3); });
     $("zv").textContent = Z + "%"; $("mv").value = M;
     var h = d.getBoundingClientRect().height, ph = px(H - 2 * M), n = Math.max(1, Math.ceil(h / ph - 0.01));
     $("pv").textContent = "약 " + n + "장";
     window._docFit = function(){ if(n <= 1 && h <= ph){ alert("이미 한 장이에요"); return; } var want = Math.max(1, Math.ceil(h / ph - 0.01) - 1); Z = Math.max(50, Math.floor(Z * (want * ph) / h * 0.97)); ap(); };
-    try { localStorage.setItem(KEY, JSON.stringify({ z: Z, m: M, sd: SD, sp: SP })); } catch(e){}
+    try { localStorage.setItem(KEY, JSON.stringify({ z: Z, m: M, sd: SD, sp: SP, sb: SB, o: ORI })); } catch(e){}
   }
   window._docZ = function(d){ Z = Math.min(150, Math.max(50, Z + d)); ap(); };
   window._docZ0 = function(){ Z = 100; ap(); };
-  window._docOpt = function(){ SD = $("cd").checked; SP = $("cp").checked; ap(); };
+  window._docOpt = function(){ SD = $("cd").checked; SP = $("cp").checked; SB = !!($("cb") && $("cb").checked); ap(); };
+  window._docOri = function(){ ORI = ORI === "landscape" ? "portrait" : "landscape"; ap(); };
   window._docM = function(v){ M = Math.max(0, Math.min(30, Number(v) || 0)); ap(); };
   window._docDoc = function(){
     // 한글에서 열리는 문서(.doc) — 한글은 HTML 의 style 을 잘 못 읽어서 옛날식 속성(width·align·bgcolor·border)으로 바꿔 줌
@@ -16473,6 +16528,11 @@ function _docPrint(o){
   var css = 'body{font-family:"맑은 고딕","Malgun Gothic",sans-serif;margin:0;color:#000;background:#e5e7eb}'
     + '#doc{background:#fff;margin:0 auto 30px;box-shadow:0 0 0 1px #cbd5e1}'
     + 'table{page-break-inside:auto}tr{page-break-inside:avoid}'
+    + '.pg{page-break-after:always;break-after:page}.pg:last-child{page-break-after:auto;break-after:auto}'
+    + '#doc div[style*="overflow"]{overflow:visible!important}'
+    // 표 제목·(단위) 줄이 페이지 끝에 혼자 남지 않게 → 표와 같이 다음 장으로
+    + '#doc .kw{break-inside:avoid;page-break-inside:avoid;padding-bottom:70px;margin-bottom:-70px}'
+    + 'body.sb #doc .sbk{break-before:page;page-break-before:always}'
     + '*{-webkit-print-color-adjust:exact;print-color-adjust:exact}'
     // 표 선·회색 글씨 진하게 (인쇄하면 연하게 나오던 것)
     + '#doc td,#doc th{border-color:#000!important}'
@@ -16484,10 +16544,12 @@ function _docPrint(o){
     + '<span style="margin-left:6px">크기</span><button style="' + B + '#475569" onclick="_docZ(-5)">➖</button><b id="zv" style="min-width:44px;text-align:center">100%</b><button style="' + B + '#475569" onclick="_docZ(5)">➕</button><button style="' + B + '#334155;font-size:12px" onclick="_docZ0()">원래대로</button>'
     + '<span style="margin-left:6px">여백</span><input id="mv" type="number" min="0" max="30" step="1" onchange="_docM(this.value)">mm'
     + '<b id="pv" style="margin-left:6px;color:#fde68a"></b><button style="' + B + '#b45309" onclick="_docFit()">📏 한 장 줄이기</button>'
+    + '<button id="ov" style="' + B + '#7c3aed" onclick="_docOri()" title="종이 방향 바꾸기">↕ 세로</button>'
+    + '<label style="display:flex;gap:4px;align-items:center;cursor:pointer"><input id="cb" type="checkbox" style="width:18px;height:18px" onchange="_docOpt()">표마다 새 페이지</label>'
     + '<label style="display:flex;gap:4px;align-items:center;margin-left:6px;cursor:pointer"><input id="cd" type="checkbox" style="width:18px;height:18px" onchange="_docOpt()">출력일자</label>'
     + '<label style="display:flex;gap:4px;align-items:center;cursor:pointer"><input id="cp" type="checkbox" style="width:18px;height:18px" onchange="_docOpt()">쪽 번호 (1/2)</label>'
     + '<button style="' + B + '#15803d" onclick="_docHml()">📝 한글 파일로 받기</button>'
-    + '<span style="font-size:12px;color:#cbd5e1">마지막 한두 줄 때문에 장이 넘어가면 「📏 한 장 줄이기」 · 설정은 기억해요 · 그래도 위아래에 주소·날짜가 찍히면 인쇄 창 「설정 더보기 › 머리글과 바닥글」 체크를 꺼 주세요</span></div>';
+    + '<span style="font-size:12px;color:#cbd5e1">넓은 표는 자동으로 줄여요 · 표 제목은 표와 같이 넘어가요 · 마지막 한두 줄 때문에 장이 넘어가면 「📏 한 장 줄이기」 · 설정은 기억해요 · 그래도 위아래에 주소·날짜가 찍히면 인쇄 창 「설정 더보기 › 머리글과 바닥글」 체크를 꺼 주세요</span></div>';
   var h = '<!doctype html><html><head><meta charset="utf-8"><title>' + esc(o.title || "") + '</title><style id="pg"></style><style>' + css + '</style></head><body>' + bar + '<div id="doc">' + o.html + '</div>'
     + '<script>(' + _docPrintBoot.toString() + ')(' + JSON.stringify(key) + ',' + JSON.stringify(ori) + ',' + JSON.stringify(o.title || "") + ')<\/script></body></html>';
   var w = window.open("", "_blank", "width=1000,height=1000"); if(!w){ toast("팝업이 막혔어요 — 허용 후 다시", true); return; }
