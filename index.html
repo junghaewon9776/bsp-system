@@ -16370,6 +16370,60 @@ function _docPrintBoot(KEY, ORI, TTL){
     window._docFit = function(){ if(n <= 1 && h <= ph){ alert("이미 한 장이에요"); return; } var want = Math.max(1, Math.ceil(h / ph - 0.01) - 1); Z = Math.max(50, Math.floor(Z * (want * ph) / h * 0.97)); ap(); };
     try { localStorage.setItem(KEY, JSON.stringify({ z: Z, m: M, sd: SD, sp: SP, sb: SB, o: ORI })); } catch(e){}
   }
+  // ── ✂ 쪽 나누기 · ✏️ 글 고치기 (2026-12-13) ──
+  //   덩어리를 눌러 「여기부터 다음 장」·「쪼개지 말고 한 장에」·「앞 장에 이어 붙이기」 → 문서마다 기억 (같은 문서 다시 뽑아도 그대로)
+  //   글 고치기 = 화면에서 바로 글자 고침 (인쇄·한글 파일에 들어감, 창 닫으면 사라짐)
+  var BKK = KEY + "_bk", BK = {}, BM = false, ED = false, SEL = null;
+  try { BK = JSON.parse(localStorage.getItem(BKK) || "{}") || {}; } catch(e){ BK = {}; }
+  var pathOf = function(e){ var d = $("doc"), p = []; while(e && e !== d){ var par = e.parentNode; if(!par) return null; p.unshift([].indexOf.call(par.children, e)); e = par; } return e === d ? p.join(".") : null; };
+  var byPath = function(ps){ var e = $("doc"); String(ps).split(".").forEach(function(i){ e = e && e.children[+i]; }); return e; };
+  var applyBK = function(){
+    [].forEach.call(document.querySelectorAll("#doc .ubk,#doc .ukp,#doc .ujn"), function(e){ e.classList.remove("ubk", "ukp", "ujn"); });
+    Object.keys(BK).forEach(function(k){ var e = byPath(k); if(e) String(BK[k]).split(",").forEach(function(c){ if(c) e.classList.add(c); }); });
+  };
+  var saveBK = function(){ Object.keys(BK).forEach(function(k){ if(!BK[k]) delete BK[k]; }); try { localStorage.setItem(BKK, JSON.stringify(BK)); } catch(e){} applyBK(); ap(); };
+  var togBK = function(e, c){ var k = pathOf(e); if(k == null) return; var a = String(BK[k] || "").split(",").filter(function(x){ return x; }), i = a.indexOf(c); if(i >= 0) a.splice(i, 1); else a.push(c); BK[k] = a.join(","); saveBK(); };
+  applyBK();
+  // 누른 곳 → 덩어리 (표 안이면 표 통째, 형제가 있는 칸까지 올라감)
+  var blockOf = function(t){
+    var d = $("doc"), e = t && t.nodeType === 1 ? t : t && t.parentNode;
+    if(!e || !d.contains(e) || e === d) return null;
+    var tb = e.closest("table"); while(tb && tb.parentNode.closest && tb.parentNode.closest("table")) tb = tb.parentNode.closest("table"); if(tb) e = tb;
+    while(e.parentNode !== d && !e.parentNode.classList.contains("pg") && e.parentNode.children.length < 2) e = e.parentNode;
+    return e;
+  };
+  // 표 바로 위 제목 묶음(kw)이 있으면 「다음 장」은 제목부터 (제목만 앞 장에 남지 않게)
+  var hd = function(e){ var q = e.previousElementSibling; return q && q.classList.contains("kw") ? q : e; };
+  var menuOff = function(){ var m = $("bkMenu"); if(m) m.remove(); if(SEL) SEL.classList.remove("usel"); SEL = null; };
+  var prevPg = function(e){ if(!e.classList.contains("pg")) return null; var q = e.previousElementSibling; while(q && !q.classList.contains("pg")) q = q.previousElementSibling; return q; };
+  var menu = function(e, x, y){
+    menuOff(); SEL = e; e.classList.add("usel");
+    var pp = prevPg(e), m = document.createElement("div"); m.id = "bkMenu"; m.className = "noprint";
+    var b = function(id, t, on, bg){ return '<button data-a="' + id + '" style="display:block;width:100%;text-align:left;border:none;border-radius:6px;padding:7px 10px;margin:3px 0;font-size:14px;font-weight:800;cursor:pointer;color:#fff;background:' + (on ? "#0f172a" : bg) + '">' + (on ? "✔ " : "") + t + '</button>'; };
+    m.innerHTML = '<div style="font-size:12px;color:#475569;margin-bottom:4px">고른 덩어리: 주황 테두리</div>'
+      + b("brk", "⤵ 여기부터 다음 장으로", hd(e).classList.contains("ubk"), "#dc2626")
+      + b("keep", "📦 쪼개지 말고 한 장에", e.classList.contains("ukp"), "#2563eb")
+      + (pp ? b("join", "🔗 앞 장에 이어 붙이기", pp.classList.contains("ujn"), "#16a34a") : "")
+      + (e.parentNode !== $("doc") ? b("up", "⬆ 더 큰 덩어리 고르기", false, "#7c3aed") : "")
+      + b("reset", "↺ 이 문서 쪽 나누기 전부 원래대로", false, "#64748b")
+      + b("close", "닫기", false, "#334155");
+    m.style.cssText = "position:absolute;z-index:20;background:#fff;border:2px solid #0f172a;border-radius:10px;padding:8px;width:250px;box-shadow:0 6px 20px rgba(0,0,0,.3)";
+    document.body.appendChild(m);
+    m.style.left = Math.max(4, Math.min(x + 8, window.scrollX + document.documentElement.clientWidth - 262)) + "px"; m.style.top = (y + 8) + "px";
+    m.onclick = function(ev){ var a = ev.target.getAttribute("data-a"); if(!a) return; ev.stopPropagation();
+      if(a === "brk") togBK(hd(e), "ubk"); else if(a === "keep") togBK(e, "ukp"); else if(a === "join" && pp) togBK(pp, "ujn");
+      else if(a === "up"){ var u = e.parentNode; while(u.parentNode !== $("doc") && !u.parentNode.classList.contains("pg") && u.parentNode.children.length < 2) u = u.parentNode; return menu(u, x, y); }
+      else if(a === "reset"){ if(!confirm("이 문서의 쪽 나누기를 전부 처음대로 돌릴까요?")) return; BK = {}; saveBK(); }
+      if(a !== "close" && a !== "reset") return menu(e, x, y);
+      menuOff(); };
+  };
+  document.addEventListener("click", function(ev){
+    if(!BM || ED) return; if(ev.target.closest && (ev.target.closest(".bar") || ev.target.closest("#bkMenu"))) return;
+    var e = blockOf(ev.target); if(!e){ menuOff(); return; }
+    ev.preventDefault(); ev.stopPropagation(); menu(e, ev.pageX, ev.pageY);
+  }, true);
+  window._docBM = function(){ BM = !BM; if(BM && ED) window._docED(); document.body.classList.toggle("bm", BM); $("bmB").textContent = BM ? "✂ 쪽 나누기 끝" : "✂ 쪽 나누기"; $("bmB").style.background = BM ? "#dc2626" : "#be123c"; if(!BM) menuOff(); };
+  window._docED = function(){ ED = !ED; if(ED && BM) window._docBM(); $("doc").contentEditable = ED ? "true" : "false"; document.body.classList.toggle("ed", ED); $("edB").textContent = ED ? "✏️ 글 고치기 끝" : "✏️ 글 고치기"; $("edB").style.background = ED ? "#b45309" : "#0e7490"; if(!ED) ap(); };
   window._docZ = function(d){ Z = Math.min(150, Math.max(50, Z + d)); ap(); };
   window._docZ0 = function(){ Z = 100; ap(); };
   window._docOpt = function(){ SD = $("cd").checked; SP = $("cp").checked; SB = !!($("cb") && $("cb").checked); ap(); };
@@ -16500,7 +16554,7 @@ function _docPrintBoot(KEY, ORI, TTL){
     var emit = function(e, rect, inner, align, lsp){
       var lf = 0; if(align === "Left" && e.nodeType === 1){ var er = e.getBoundingClientRect(); lf = hu(Math.max(0, er.left + (parseFloat(GS(e).paddingLeft) || 0) - DR.left)); }
       var pg = pageOf(e), pb = false;
-      if(body.length && (pg !== lastPg || pbNext)) pb = true;
+      if(body.length && ((pg !== lastPg && !(lastPg && lastPg.classList && lastPg.classList.contains("ujn"))) || pbNext)) pb = true;
       if(pg !== lastPg){ prevBot = pg ? pg.getBoundingClientRect().top : prevBot; lastPg = pg; }
       pbNext = false;
       var gap = pb || !body.length ? (rect.top - (pg ? pg.getBoundingClientRect().top : DR.top)) : rect.top - prevBot;
@@ -16585,6 +16639,12 @@ function _docPrint(o){
     // 표 제목·(단위) 줄이 페이지 끝에 혼자 남지 않게 → 표와 같이 다음 장으로
     + '#doc .kw{break-inside:avoid;page-break-inside:avoid;padding-bottom:70px;margin-bottom:-70px}'
     + 'body.sb #doc .sbk{break-before:page;page-break-before:always}'
+    // ✂ 쪽 나누기 (직접 고른 것) — ubk 여기부터 다음 장 · ukp 안 쪼갬 · ujn 다음 장을 이어 붙임
+    + '#doc .ubk{break-before:page!important;page-break-before:always!important}'
+    + '#doc .ukp{break-inside:avoid!important;page-break-inside:avoid!important}'
+    + '#doc .ujn{break-after:auto!important;page-break-after:auto!important}'
+    + '@media screen{#doc .ubk{box-shadow:0 -4px 0 0 #dc2626}#doc .ukp{outline:2px dashed #2563eb;outline-offset:2px}#doc .ujn{box-shadow:0 4px 0 0 #16a34a}'
+    + 'body.bm #doc{cursor:pointer}body.bm #doc .usel{outline:3px solid #f59e0b!important;outline-offset:2px}body.ed #doc{outline:3px solid #f59e0b;cursor:text}}'
     + '*{-webkit-print-color-adjust:exact;print-color-adjust:exact}'
     // 표 선·회색 글씨 진하게 (인쇄하면 연하게 나오던 것)
     + '#doc td,#doc th{border-color:#000!important}'
@@ -16600,8 +16660,10 @@ function _docPrint(o){
     + '<label style="display:flex;gap:4px;align-items:center;cursor:pointer"><input id="cb" type="checkbox" style="width:18px;height:18px" onchange="_docOpt()">표마다 새 페이지</label>'
     + '<label style="display:flex;gap:4px;align-items:center;margin-left:6px;cursor:pointer"><input id="cd" type="checkbox" style="width:18px;height:18px" onchange="_docOpt()">출력일자</label>'
     + '<label style="display:flex;gap:4px;align-items:center;cursor:pointer"><input id="cp" type="checkbox" style="width:18px;height:18px" onchange="_docOpt()">쪽 번호 (1/2)</label>'
+    + '<button id="bmB" style="' + B + '#be123c" onclick="_docBM()" title="덩어리를 눌러 여기부터 다음 장 · 한 장에 · 앞 장에 붙이기">✂ 쪽 나누기</button>'
+    + '<button id="edB" style="' + B + '#0e7490" onclick="_docED()" title="화면에서 바로 글자 고치기 (창 닫으면 사라져요)">✏️ 글 고치기</button>'
     + '<button style="' + B + '#15803d" onclick="_docHml()">📝 한글 파일로 받기</button>'
-    + '<span style="font-size:12px;color:#cbd5e1">넓은 표는 자동으로 줄여요 · 표 제목은 표와 같이 넘어가요 · 마지막 한두 줄 때문에 장이 넘어가면 「📏 한 장 줄이기」 · 설정은 기억해요 · 그래도 위아래에 주소·날짜가 찍히면 인쇄 창 「설정 더보기 › 머리글과 바닥글」 체크를 꺼 주세요</span></div>';
+    + '<span style="font-size:12px;color:#cbd5e1">✂ 쪽 나누기 켜고 덩어리를 누르면 「여기부터 다음 장」·「한 장에」·「앞 장에 붙이기」 (빨간 줄=다음 장 시작, 파란 점선=안 쪼갬, 초록 줄=다음 장 붙임 · 기억해요) · 넓은 표는 자동으로 줄여요 · 표 제목은 표와 같이 넘어가요 · 마지막 한두 줄 때문에 장이 넘어가면 「📏 한 장 줄이기」 · 설정은 기억해요 · 그래도 위아래에 주소·날짜가 찍히면 인쇄 창 「설정 더보기 › 머리글과 바닥글」 체크를 꺼 주세요</span></div>';
   var h = '<!doctype html><html><head><meta charset="utf-8"><title>' + esc(o.title || "") + '</title><style id="pg"></style><style>' + css + '</style></head><body>' + bar + '<div id="doc">' + o.html + '</div>'
     + '<script>(' + _docPrintBoot.toString() + ')(' + JSON.stringify(key) + ',' + JSON.stringify(ori) + ',' + JSON.stringify(o.title || "") + ')<\/script></body></html>';
   var w = window.open("", "_blank", "width=1000,height=1000"); if(!w){ toast("팝업이 막혔어요 — 허용 후 다시", true); return; }
