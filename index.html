@@ -7667,13 +7667,14 @@ function _plPayPop(id){
   var h='<h3>✅ 결제 처리 <button class="close-x" onclick="closePopup2()">&times;</button></h3>';
   h+='<div style="font-size:13px;color:#475569;margin-bottom:10px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:8px 10px"><b>'+esc(p.it||"")+'</b> · '+esc(p.vendorName||"")+' · '+(p.st==="contract"?"계약":"견적")+' '+fm(p.am)+'원<br>'+esc([p.expTp,p.expMid].filter(Boolean).join(" › "))+'</div>';
   h+='<div class="frow fr2"><div><label>결제일 *</label><input type="date" id="pyDt" value="'+today()+'"></div><div><label>실제 결제 금액(원) * <span style="font-size:11px;color:#64748b">계약과 달라도 돼요</span></label><input type="text" inputmode="numeric" id="pyAm" value="'+_cm(p.am)+'" oninput="this.value=_cm(this.value)" style="font-weight:700"></div></div>';
-  h+='<div class="frow fr2"><div><label>카드/통장</label><select id="pyCard" onchange="document.getElementById(\'pyPayM\').innerHTML=incPayOpts(this.value,\'\')">'+purCardOpts(p.card||"")+'</select></div><div><label>결제방법</label><select id="pyPayM">'+incPayOpts(p.card||"","")+'</select></div></div>';
+  h+='<div class="frow fr2"><div><label>카드/통장</label><select id="pyCard" onchange="document.getElementById(\'pyPayM\').innerHTML=incPayOpts(this.value,\'\');_acctToggle(\'py\')">'+purCardOpts(p.card||"")+'</select></div><div><label>결제방법</label><select id="pyPayM" onchange="_acctToggle(\'py\')">'+incPayOpts(p.card||"","")+'</select></div></div>';
+  h+='<input type="hidden" id="pyVendorName" value="'+esc(p.vendorName||"")+'">'+acctBoxHtml("py",{});
   _attReset("py"); _ATT["pytx"]=[]; _ATT_EX["pytx"]=[]; _ATT_DEL["pytx"]={};
   h+='<div style="font-weight:700;color:#334155;margin:10px 0 6px">📎 결제 증빙 <span style="font-weight:400;font-size:12px;color:#64748b">(지금 없으면 나중에 결제 내역에서 첨부)</span></div>';
   h+='<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px">'+_attSlotHtml("py",_attType("rc"))+_attSlotHtml("py",_attType("tx"))+'</div>';
   h+='<div style="font-size:12px;color:#64748b;margin-top:6px">결제 처리하면 이 건이 <b>💳 결제 내역</b>에 등록되고(통장 잔액에 반영), 계약 때 첨부한 견적서·사진도 같이 넘어가요. 품목을 나누려면 넘긴 뒤 결제 내역에서 [수정 → + 항목 추가] 하세요.</div>';
   h+='<div class="popStickyFoot" style="justify-content:flex-end"><button class="btn" style="background:#475569;color:#fff" onclick="closePopup2()">취소</button><button class="btn" style="background:#16a34a;color:#fff;font-weight:800;padding:10px 22px" onclick="_plPay(\''+esc(id)+'\')">✅ 결제 처리</button></div>';
-  openPopup2(h,520);
+  openPopup2(h,520); _acctToggle("py");
 }
 async function _plPay(id){
   var p=PLANS.filter(function(x){return x.id===id;})[0]; if(!p) return;
@@ -7691,6 +7692,7 @@ async function _plPay(id){
     payload.rc=await _attUpload("py","rc",_ar);
     var _tx=await _attUpload("py","tx",_ar);
     if(_tx.length||_isBankPay(payM)){ payload.taxTp="etax"; payload.taxAltRs=""; payload.taxDoc=_tx; }
+    if(_isXferPay(payM)){ Object.assign(payload,_acctRead("py")); var _bkf=await readFiles(document.getElementById("pyBk")); payload.bkDoc=_bkf.length?await uploadAll(_bkf,_ar,"통장사본"):[]; }
     showLoading("결제 내역으로 넘기는 중...");
     var r=await api("addPur",payload);
     if(!r||!r.ok){ hideLoading(); return toast("결제 내역 등록 실패: "+((r&&r.err)||""),true); }
@@ -7918,15 +7920,16 @@ function _purPayPop(inv){
   var p0=items[0];
   var h='<h3>✅ 결제 처리 <button class="close-x" onclick="closePopup2()">&times;</button></h3>';
   h+='<div style="font-size:13px;color:#475569;margin-bottom:10px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:8px 10px">'+esc([p0.expTp,p0.expMid].filter(Boolean).join(" › "))+(p0.vendorName?' · '+esc(p0.vendorName):'')+' · 등록일 '+esc(p0.dt||"")+'</div>';
-  h+='<div class="frow fr2"><div><label>결제일 *</label><input type="date" id="ppDt" value="'+today()+'"></div><div><label>카드/통장</label><select id="ppCard" onchange="document.getElementById(\'ppPayM\').innerHTML=incPayOpts(this.value,\'\')">'+purCardOpts(p0.card||"")+'</select></div></div>';
-  h+='<div class="frow fr2"><div><label>결제방법</label><select id="ppPayM">'+incPayOpts(p0.card||"",p0.payM||"")+'</select></div><div></div></div>';
+  h+='<div class="frow fr2"><div><label>결제일 *</label><input type="date" id="ppDt" value="'+today()+'"></div><div><label>카드/통장</label><select id="ppCard" onchange="document.getElementById(\'ppPayM\').innerHTML=incPayOpts(this.value,\'\');_acctToggle(\'pp\')">'+purCardOpts(p0.card||"")+'</select></div></div>';
+  h+='<div class="frow fr2"><div><label>결제방법</label><select id="ppPayM" onchange="_acctToggle(\'pp\')">'+incPayOpts(p0.card||"",p0.payM||"")+'</select></div><div></div></div>';
+  h+='<input type="hidden" id="ppVendorName" value="'+esc(p0.vendorName||"")+'">'+acctBoxHtml("pp",p0);
   h+='<div style="font-weight:700;margin:8px 0 4px">실제 결제 금액 <span style="font-weight:400;font-size:12px;color:#64748b">(계약·견적과 달라도 돼요)</span></div>';
   items.forEach(function(it,i){ h+='<div style="display:flex;gap:8px;align-items:center;margin-bottom:6px"><span style="flex:1;font-size:13px">'+esc(it.it||"")+'</span><input type="text" inputmode="numeric" class="ppAm" data-id="'+esc(it.id)+'" value="'+_cm(it.tot)+'" oninput="this.value=_cm(this.value)" style="width:140px;text-align:right;font-weight:700"></div>'; });
   _attReset("pp"); _ATT["pptx"]=[]; _ATT_EX["pptx"]=[]; _ATT_DEL["pptx"]={};
   h+='<div style="font-weight:700;color:#334155;margin:10px 0 6px">📎 결제 증빙 <span style="font-weight:400;font-size:12px;color:#64748b">(지금 없으면 나중에 목록에서 첨부)</span></div>';
   h+='<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px">'+_attSlotHtml("pp",_attType("rc"))+_attSlotHtml("pp",_attType("tx"))+'</div>';
   h+='<div class="popStickyFoot" style="justify-content:flex-end"><button class="btn" style="background:#475569;color:#fff" onclick="closePopup2()">취소</button><button class="btn" style="background:#16a34a;color:#fff;font-weight:800;padding:10px 22px" onclick="_purPay(\''+esc(inv)+'\')">✅ 결제 처리</button></div>';
-  openPopup2(h,560);
+  openPopup2(h,560); _acctToggle("pp");
 }
 async function _purPay(inv){
   var _paidAt=(typeof now_==="function")?now_():new Date().toISOString();   // 결제 처리한 시각 → 결제일 안에서 이 순서로
@@ -7938,10 +7941,13 @@ async function _purPay(inv){
   try{
     var ar=items[0].ar||"";
     var rcN=await _attUpload("pp","rc",ar), txN=await _attUpload("pp","tx",ar);
+    var _acP=_isXferPay(payM)?_acctRead("pp"):null, bkN=[];
+    if(_acP){ var _bkf=await readFiles(document.getElementById("ppBk")); bkN=_bkf.length?await uploadAll(_bkf,ar,"통장사본"):[]; showLoading("결제 처리 중..."); }
     var tot=0;
     for(var i=0;i<items.length;i++){
       var it=items[i], am=ams[it.id]!=null?ams[it.id]:String(it.tot||"");
       var up={id:it.id, payState:"", ctDt:it.ctDt||it.dt||"", dt:dt, paidDt:dt, tot:am, card:card, payM:payM, ord:"", paidAt:_paidAt};
+      if(_acP){ Object.assign(up,_acP); if(i===0&&bkN.length) up.bkDoc=(it.bkDoc||[]).concat(bkN); }
       if(pn(it.qt)>0 && am!==String(it.tot)) up.un=String(Math.round(pn(am)/pn(it.qt)));
       if(i===0){ up.rc=(it.rc||[]).concat(rcN); if(txN.length||_isBankPay(payM)){ up.taxDoc=(it.taxDoc||[]).concat(txN); up.taxTp=it.taxTp||"etax"; } }
       var r=await api("updatePur",up);
@@ -8378,6 +8384,7 @@ function acctBoxHtml(px, p){
   h+='</div>';
   return h;
 }
+function _acctToggle(px){ var ab=document.getElementById(px+"AcctBox"); if(!ab) return; var on=_isXferPay((document.getElementById(px+"PayM")||{}).value); ab.style.display=on?"block":"none"; if(on) _acctFill(px); }
 function _acctRead(px){ var g=function(k){ return String((document.getElementById(px+k)||{}).value||"").trim(); }; return {payBank:g("PayBank"), payAcct:g("PayAcct").replace(/[^\d-]/g,""), payHolder:g("PayHolder")}; }
 // 같은 거래처 지난번 계좌 자동으로 채우기 (빈칸일 때만)
 function _acctFill(px){
