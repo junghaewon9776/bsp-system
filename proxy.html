@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="ko"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>위임장 제출</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:"맑은 고딕","Malgun Gothic",-apple-system,sans-serif;background:#f1f5f9;color:#0f172a}
+.wrap{max-width:640px;margin:0 auto;padding:14px}
+.card{background:#fff;border:1px solid #cbd5e1;border-radius:12px;padding:14px;margin-bottom:12px}
+h1{font-size:24px;text-align:center;margin:6px 0 2px;letter-spacing:6px}
+.sub{text-align:center;color:#475569;font-size:14px;margin-bottom:4px}
+label.f{display:block;font-weight:800;font-size:14px;margin:10px 0 4px}
+input[type=text],input[type=tel]{width:100%;padding:11px;font-size:16px;border:1px solid #94a3b8;border-radius:8px}
+.it{border:1px solid #cbd5e1;border-radius:10px;padding:10px;margin-bottom:10px}
+.it .t{font-weight:900;font-size:15px;margin-bottom:6px}
+.cmp{display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:13.5px;line-height:1.5}
+.cmp div{background:#f8fafc;border-radius:6px;padding:6px 8px}
+.cmp b.h{display:block;font-size:12px;color:#64748b;margin-bottom:2px}
+.cmp .nw{background:#fef2f2}
+.red{color:#b91c1c;font-weight:900}
+.ud{text-decoration:underline}
+.vt{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.vt label{display:flex;align-items:center;justify-content:center;gap:6px;border:2px solid #cbd5e1;border-radius:10px;padding:11px;font-size:17px;font-weight:900;cursor:pointer;color:#475569}
+.vt input{display:none}
+.vt label.on.y{background:#1d4ed8;border-color:#1d4ed8;color:#fff}
+.vt label.on.n{background:#dc2626;border-color:#dc2626;color:#fff}
+#pad{width:100%;height:180px;border:2px dashed #64748b;border-radius:10px;background:#fff;touch-action:none;display:block}
+.btn{border:none;border-radius:10px;padding:13px 16px;font-size:17px;font-weight:900;cursor:pointer;color:#fff}
+.note{font-size:12.5px;color:#64748b;line-height:1.6}
+.ok{text-align:center;padding:30px 10px}
+</style>
+</head><body>
+<div class="wrap" id="app"><div class="card ok">불러오는 중…</div></div>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+<script src="firebase-config.js?v=20261216"></script>
+<script>
+// 📝 위임장 온라인 제출 — 설정: /main/PubCfg/Proxy (관리 화면 🏛 총회 자료 → 📝 위임장 받기)
+//    제출: /main/Mod_Proxy/{key} (새로 쓰기만 가능, 읽기는 관리자만)
+var CFG=null, V={};
+function esc(s){ return String(s==null?"":s).replace(/[&<>"']/g,function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
+// **글자** = 바뀌는 부분 (현행은 밑줄, 개정안은 빨간 글씨)
+function mark(s,cls){ return esc(s).replace(/\*\*(.+?)\*\*/g,'<span class="'+cls+'">$1</span>').replace(/\n/g,"<br>"); }
+function draw(){
+  var A=document.getElementById("app");
+  if(!CFG||!CFG.items||!CFG.items.length){ A.innerHTML='<div class="card ok">지금은 받는 위임장이 없어요.</div>'; return; }
+  if(!CFG.open){ A.innerHTML='<div class="card ok"><b>'+esc(CFG.title||"위임장")+'</b><br><br>위임장 받기가 마감되었어요.</div>'; return; }
+  var done=null; try{ done=localStorage.getItem("proxy_done_"+CFG.vid); }catch(e){}
+  var h='<div class="card"><h1>위 임 장</h1><div class="sub">'+esc(CFG.org||"")+' '+esc(CFG.title||"")+'</div>'
+    +(CFG.date?'<div class="sub">📅 '+esc(CFG.date)+(CFG.place?' · 📍 '+esc(CFG.place):'')+'</div>':'')
+    +(done?'<div style="background:#fef3c7;border-radius:8px;padding:8px;margin-top:8px;font-size:13.5px">⚠ 이 폰에서 이미 '+esc(done)+'에 냈어요. 다시 내면 새로 한 장 더 들어가요.</div>':'')+'</div>';
+  h+='<div class="card"><label class="f">위임인 (본인) 성명 *</label><input type="text" id="nm" autocomplete="name">'
+    +'<label class="f">연락처 *</label><input type="tel" id="tel" inputmode="tel" placeholder="010-0000-0000">'
+    +'<label class="f">수임인 (대신 의결할 사람) *</label><input type="text" id="dlg" value="'+esc(CFG.dlg||"")+'">'
+    +'<div class="note" style="margin-top:6px">본인은 위 총회에 부득이한 사정으로 참석할 수 없어, 위 수임인에게 의결권 행사를 위임하며 아래 안건에 대한 찬성·반대 의사는 아래 고른 바와 같습니다.</div></div>';
+  h+='<div class="card"><div style="font-weight:900;font-size:16px;margin-bottom:8px">■ '+esc(CFG.agenda||"안건")+'</div>';
+  CFG.items.forEach(function(it,i){
+    h+='<div class="it"><div class="t">'+(i+1)+'. '+esc(it.art||"")+'</div><div class="cmp"><div><b class="h">현 행</b>'+mark(it.cur,"ud")+'</div><div class="nw"><b class="h">개 정 안</b>'+mark(it.nw,"red")+'</div></div>'
+      +'<div class="vt"><label class="y'+(V[i]==="찬"?" on":"")+'" onclick="pick('+i+',\'찬\')">⭕ 찬성</label><label class="n'+(V[i]==="반"?" on":"")+'" onclick="pick('+i+',\'반\')">✖ 반대</label></div></div>';
+  });
+  h+='</div>';
+  h+='<div class="card"><label class="f" style="margin-top:0">✍ 서명 (손가락으로 이름을 써 주세요)</label><canvas id="pad"></canvas>'
+    +'<div style="text-align:right;margin-top:6px"><button class="btn" style="background:#64748b;padding:7px 14px;font-size:14px" onclick="clr()">지우고 다시</button></div></div>';
+  h+='<button class="btn" style="background:#15803d;width:100%;font-size:19px;padding:16px" onclick="send()">📝 위임장 내기</button>'
+    +'<div class="note" style="margin:10px 2px 30px">낸 위임장은 '+esc(CFG.org||"본 회")+' 임원만 볼 수 있고, 총회 의결 외에는 쓰지 않아요.</div>';
+  A.innerHTML=h; padInit();
+}
+function pick(i,v){ V[i]=v; var it=document.querySelectorAll(".it")[i]; if(!it) return; it.querySelector("label.y").classList.toggle("on",v==="찬"); it.querySelector("label.n").classList.toggle("on",v==="반"); }
+function val(id){ var e=document.getElementById(id); return e?String(e.value||"").trim():""; }
+var SIG_DIRTY=false;
+function padInit(){
+  var c=document.getElementById("pad"), r=window.devicePixelRatio||1; c.width=c.clientWidth*r; c.height=c.clientHeight*r;
+  var g=c.getContext("2d"); g.scale(r,r); g.lineWidth=2.6; g.lineCap="round"; g.lineJoin="round"; g.strokeStyle="#111";
+  var dn=false, lx=0, ly=0;
+  function pos(e){ var b=c.getBoundingClientRect(); return [e.clientX-b.left, e.clientY-b.top]; }
+  c.onpointerdown=function(e){ dn=true; var p=pos(e); lx=p[0]; ly=p[1]; try{ c.setPointerCapture(e.pointerId); }catch(x){} e.preventDefault(); };
+  c.onpointermove=function(e){ if(!dn) return; var p=pos(e); g.beginPath(); g.moveTo(lx,ly); g.lineTo(p[0],p[1]); g.stroke(); lx=p[0]; ly=p[1]; SIG_DIRTY=true; e.preventDefault(); };
+  c.onpointerup=c.onpointercancel=function(){ dn=false; };
+  SIG_DIRTY=false;
+}
+function clr(){ var c=document.getElementById("pad"); c.getContext("2d").clearRect(0,0,c.width,c.height); SIG_DIRTY=false; }
+function sigData(){   // 작게 줄여서 저장 (가로 480)
+  var c=document.getElementById("pad"), o=document.createElement("canvas"); o.width=480; o.height=Math.round(480*c.height/c.width);
+  var g=o.getContext("2d"); g.fillStyle="#fff"; g.fillRect(0,0,o.width,o.height); g.drawImage(c,0,0,o.width,o.height); return o.toDataURL("image/png");
+}
+function send(){
+  var nm=val("nm"), tel=val("tel").replace(/[^\d-]/g,""), dlg=val("dlg");
+  if(!nm) return alert("성명을 넣어 주세요");
+  if(tel.replace(/\D/g,"").length<9) return alert("연락처를 넣어 주세요");
+  if(!dlg) return alert("수임인(대신 의결할 사람)을 넣어 주세요");
+  for(var i=0;i<CFG.items.length;i++) if(!V[i]) return alert((i+1)+"번 안건의 찬성·반대를 골라 주세요");
+  if(!SIG_DIRTY) return alert("서명을 해 주세요");
+  var v={}; CFG.items.forEach(function(_,i){ v["a"+i]=V[i]; });
+  var ref=fbDb.ref("/main/Mod_Proxy").push(), key=ref.key;
+  var row={_id:key, vid:CFG.vid, nm:nm, tel:tel, dlg:dlg, v:v, sig:sigData(), at:Date.now(), n:CFG.items.length};
+  var b=document.querySelector(".btn[onclick='send()']"); if(b){ b.disabled=true; b.textContent="보내는 중…"; }
+  ref.set(row).then(function(){
+    var t=new Date().toLocaleString("ko-KR"); try{ localStorage.setItem("proxy_done_"+CFG.vid,t); }catch(e){}
+    document.getElementById("app").innerHTML='<div class="card ok"><div style="font-size:48px">✅</div><h2 style="margin:6px 0">위임장을 냈어요</h2><div style="font-size:15px;line-height:1.8">'+esc(nm)+' 님 → 수임인 '+esc(dlg)+'<br>'
+      +CFG.items.map(function(it,i){ return (i+1)+'. '+esc(it.art)+' : <b style="color:'+(V[i]==="찬"?"#1d4ed8":"#dc2626")+'">'+(V[i]==="찬"?"찬성":"반대")+'</b>'; }).join('<br>')+'</div><div class="note" style="margin-top:14px">이 창은 닫아도 돼요. 고칠 게 있으면 임원에게 말해 주세요.</div></div>';
+  }).catch(function(e){ if(b){ b.disabled=false; b.textContent="📝 위임장 내기"; } alert("보내지 못했어요 — 잠시 후 다시 해 주세요\n("+(e&&e.message||e)+")"); });
+}
+fbDb.ref("/main/PubCfg/Proxy").once("value").then(function(s){ CFG=s.val(); if(CFG&&CFG.items&&!Array.isArray(CFG.items)) CFG.items=Object.keys(CFG.items).sort(function(a,b){return a-b;}).map(function(k){return CFG.items[k];}); draw(); })
+  .catch(function(e){ document.getElementById("app").innerHTML='<div class="card ok">불러오지 못했어요 — 잠시 후 다시 열어 주세요</div>'; });
+</script>
+</body></html>

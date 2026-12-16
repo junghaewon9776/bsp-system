@@ -502,6 +502,7 @@ label{display:block;font-size:10px;color:#999;margin-bottom:3px}
 <script>var TH_BASE = { c1: "#2563eb", c2: "#1d4ed8", bar: "#2563eb", accent: "#2563eb", label: "🔵 기본 (파란색)", ph: "예: 함께 만드는 법성포, 법성포청년회", sky: false };</script>
 <script src="theme.js?v=20261104e"></script>
 <script src="seal.js?v=20261103a"></script>
+<script src="proxyadm.js?v=20261216a"></script>
 
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" onerror="console.warn('XLSX CDN load failed')"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js" onerror="console.warn('xlsx-js-style CDN load failed')"></script>
@@ -15813,7 +15814,7 @@ function _bkAgmView(){
   var ta=function(id,lb,v,rows,ph){ return '<label style="display:flex;flex-direction:column;gap:3px;font-weight:800;font-size:13.5px">'+lb+'<textarea id="'+id+'" rows="'+rows+'" placeholder="'+esc(ph||"")+'" style="padding:8px;font-weight:500;font-family:inherit;font-size:13.5px">'+esc(v||"")+'</textarea></label>'; };
   var h='<div id="bkAgmEditing" style="background:#fff;border:1px solid #cbd5e1;border-radius:10px;padding:14px">';
   h+='<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px"><b style="font-size:18px;flex:1">🏛 '+(Y+1)+'년 정기총회 자료 <span style="font-size:13px;color:#475569;font-weight:600">'+Y+'년 결산 + '+(Y+1)+'년 예산안 — 연도는 위 ◀ ▶</span></b>';
-  h+='<button class="btn" style="background:#1d4ed8;color:#fff;font-weight:900" onclick="_bkAgmSave('+Y+')">💾 저장</button><button class="btn" style="background:#b45309;color:#fff;font-weight:900" onclick="_bkAgmSave('+Y+',1)">🖨 총회 자료 뽑기</button><button class="btn" style="background:#7c3aed;color:#fff;font-weight:900" onclick="_bkAgmSave('+Y+',2)" title="청년회 결산 + '+Y+'년 행사 전부의 결산(전년 대비 포함) + 사업계획·예산안 + 회의록·서명부">📚 전부 한 번에 뽑기</button></div>';
+  h+='<button class="btn" style="background:#15803d;color:#fff;font-weight:900" onclick="bkProxyOpen()" title="참석 못 하는 회원에게 링크로 찬성·반대 + 서명 받기">📝 위임장 받기</button>'+'<button class="btn" style="background:#1d4ed8;color:#fff;font-weight:900" onclick="_bkAgmSave('+Y+')">💾 저장</button><button class="btn" style="background:#b45309;color:#fff;font-weight:900" onclick="_bkAgmSave('+Y+',1)">🖨 총회 자료 뽑기</button><button class="btn" style="background:#7c3aed;color:#fff;font-weight:900" onclick="_bkAgmSave('+Y+',2)" title="청년회 결산 + '+Y+'년 행사 전부의 결산(전년 대비 포함) + 사업계획·예산안 + 회의록·서명부">📚 전부 한 번에 뽑기</button></div>';
   h+='<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;margin-bottom:10px">'+inp("agDate","총회 일시",A.date,"예: "+(Y+1)+". 1. 10.(토) 18:00")+inp("agPlace","장소",A.place,"예: 법성포청년회 사무실")+'</div>';
   h+='<div style="display:grid;gap:10px">'+ta("agAgenda","안건 (한 줄에 하나)",A.agenda,4)+ta("agPlan","제2호 — "+(Y+1)+"년도 사업계획",A.plan,4,"주요 사업: 방역, 효사랑잔치, 정화활동 …")+ta("agOff","제3호 — 임원 명단 (직책 : 이름)",A.officers,5)+ta("agEtc","제4호 — 기타 안건",A.etc,3,"회비 인상, 회칙 개정 등")+'</div>';
   var RSsel=(A.rs&&A.rs.length)?A.rs:["monthly","gov","evtscale","pnl"];
