@@ -4,12 +4,17 @@
 //   회원용 화면 = proxy.html
 var PX_CFG=null, PX_ROWS=[];
 var PX_DEF_ITEMS=[
-  {art:"제12조 (임원)", cur:"**3. 부회장, 9. 전통문화부장, 10. 환경협력부장, 11. 체육청소년부장**", nw:"**삭제** (남은 호는 번호를 다시 매김)"},
-  {art:"제14조 (임원임기)", cur:"단, 정회원의 3분의2 참석과 과반수 이상 찬성이 있을 시 **1회에 한하여 1년 연임**할 수 있다.", nw:"단, 정회원의 3분의2 참석과 과반수 이상 찬성이 있을 시 **1년씩 연임**할 수 있다."},
-  {art:"제16조 제3호 (월례회의)", cur:"월례회의 : **매월 둘째주 수요일**로 한다.", nw:"월례회의 : **매월 1회**로 한다."}
+  {art:"제1호 의안 : 회장 및 임원 선출", cur:"", nw:"총회에서 회장 및 임원(간부)을 선출합니다."},
+  {art:"제2호 의안 : 2026년도 사업실적 및 결산보고", cur:"", nw:"2026년도 사업실적 및 결산(정산) 보고를 승인합니다."},
+  {art:"제3호 의안 ① 제12조 (임원)", cur:"**3. 부회장, 9. 전통문화부장, 10. 환경협력부장, 11. 체육청소년부장**", nw:"**삭제** (남은 호는 번호를 다시 매김)"},
+  {art:"제3호 의안 ② 제14조 (임원임기)", cur:"단, 정회원의 3분의2 참석과 과반수 이상 찬성이 있을 시 **1회에 한하여 1년 연임**할 수 있다.", nw:"단, 정회원의 3분의2 참석과 과반수 이상 찬성이 있을 시 **1년씩 연임**할 수 있다."},
+  {art:"제3호 의안 ③ 제16조 제3호 (월례회의)", cur:"월례회의 : **매월 둘째주 수요일**로 한다.", nw:"월례회의 : **매월 1회**로 한다."}
 ];
 function _pxEsc(s){ return (typeof esc==="function")?esc(s):String(s==null?"":s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];}); }
 function _pxMark(s,cls){ return _pxEsc(s).replace(/\*\*(.+?)\*\*/g,'<span class="'+cls+'">$1</span>').replace(/\n/g,"<br>"); }
+function _pxVw(x){ return x==="찬"?"찬성":x==="반"?"반대":x==="맡"?"맡김":"-"; }
+function _pxCount(its){ var c=its.map(function(){ return {y:0,n:0,d:0}; }); PX_ROWS.forEach(function(r){ its.forEach(function(_,i){ var x=(r.v||{})["a"+i]; if(x==="찬") c[i].y++; else if(x==="반") c[i].n++; else if(x==="맡") c[i].d++; }); }); return c; }
+function _pxFillDef(){ if(document.querySelectorAll("#pxItems .pxIt").length&&!confirm("안건 줄을 기본 안건(제1호~제3호, 5줄)으로 바꿀까요?")) return; document.getElementById("pxItems").innerHTML=PX_DEF_ITEMS.map(_pxItemRow).join(""); var ag=document.getElementById("pxAgenda"); if(ag) ag.value="부의 안건 (제1호 ~ 제3호)"; }
 function _pxUrl(){ return location.href.split("?")[0].split("#")[0].replace(/[^\/]*$/,"")+"proxy.html"; }
 function _pxItems(c){ var it=(c&&c.items)||[]; if(!Array.isArray(it)) it=Object.keys(it).sort(function(a,b){return a-b;}).map(function(k){return it[k];}); return it; }
 function _pxLoad(){
@@ -38,12 +43,11 @@ function _pxDraw(){
   }
   // ② 받은 위임장
   if(C.vid){
-    var cnt=its.map(function(){ return {y:0,n:0}; });
-    PX_ROWS.forEach(function(r){ its.forEach(function(_,i){ var x=(r.v||{})["a"+i]; if(x==="찬") cnt[i].y++; else if(x==="반") cnt[i].n++; }); });
+    var cnt=_pxCount(its);
     h+='<div style="border:1px solid #cbd5e1;border-radius:10px;padding:10px 12px;margin-bottom:10px"><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:8px"><b style="font-size:16px;flex:1">📥 받은 위임장 '+PX_ROWS.length+'장</b>'
       +'<button class="btn" style="background:#334155;color:#fff;font-weight:800" onclick="bkProxyOpen()">🔄 새로고침</button>'
       +(PX_ROWS.length?'<button class="btn" style="background:#b45309;color:#fff;font-weight:800" onclick="_pxPrint()">🖨 위임장 전부 뽑기 (집계표 포함)</button>':'')+'</div>';
-    h+='<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:6px;margin-bottom:8px">'+its.map(function(it,i){ return '<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:6px 8px;font-size:13px"><b>'+(i+1)+'. '+_pxEsc(it.art)+'</b><div>찬성 <b style="color:#1d4ed8;font-size:16px">'+cnt[i].y+'</b> · 반대 <b style="color:#dc2626;font-size:16px">'+cnt[i].n+'</b></div></div>'; }).join('')+'</div>';
+    h+='<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:6px;margin-bottom:8px">'+its.map(function(it,i){ return '<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:6px 8px;font-size:13px"><b>'+(i+1)+'. '+_pxEsc(it.art)+'</b><div>찬성 <b style="color:#1d4ed8;font-size:16px">'+cnt[i].y+'</b> · 반대 <b style="color:#dc2626;font-size:16px">'+cnt[i].n+'</b>'+(cnt[i].d?' · 맡김 <b style="color:#7c3aed;font-size:16px">'+cnt[i].d+'</b>':'')+'</div></div>'; }).join('')+'</div>';
     if(PX_ROWS.length){
       h+='<div style="overflow:auto;max-height:340px"><table style="border-collapse:collapse;width:100%;font-size:13px"><tr style="background:#f1f5f9"><th style="padding:5px;border:1px solid #cbd5e1">#</th><th style="padding:5px;border:1px solid #cbd5e1">위임인</th><th style="padding:5px;border:1px solid #cbd5e1">연락처</th><th style="padding:5px;border:1px solid #cbd5e1">수임인</th>'
         +its.map(function(_,i){ return '<th style="padding:5px;border:1px solid #cbd5e1">'+(i+1)+'번</th>'; }).join('')+'<th style="padding:5px;border:1px solid #cbd5e1">서명</th><th style="padding:5px;border:1px solid #cbd5e1">낸 시각</th><th style="padding:5px;border:1px solid #cbd5e1"></th></tr>';
@@ -51,7 +55,7 @@ function _pxDraw(){
       PX_ROWS.forEach(function(r,n){
         var dup=seen[r.nm]; seen[r.nm]=1;
         h+='<tr'+(dup?' style="background:#fef3c7" title="같은 이름으로 또 냈어요"':'')+'><td style="padding:4px;border:1px solid #e2e8f0;text-align:center">'+(n+1)+'</td><td style="padding:4px;border:1px solid #e2e8f0;font-weight:800">'+_pxEsc(r.nm)+(dup?' ⚠':'')+'</td><td style="padding:4px;border:1px solid #e2e8f0">'+_pxEsc(r.tel)+'</td><td style="padding:4px;border:1px solid #e2e8f0">'+_pxEsc(r.dlg)+'</td>'
-          +its.map(function(_,i){ var x=(r.v||{})["a"+i]; return '<td style="padding:4px;border:1px solid #e2e8f0;text-align:center;font-weight:900;color:'+(x==="찬"?'#1d4ed8':'#dc2626')+'">'+(x==="찬"?'찬성':x==="반"?'반대':'-')+'</td>'; }).join('')
+          +its.map(function(_,i){ var x=(r.v||{})["a"+i]; return '<td style="padding:4px;border:1px solid #e2e8f0;text-align:center;font-weight:900;color:'+(x==="찬"?'#1d4ed8':x==="반"?'#dc2626':'#7c3aed')+'">'+_pxVw(x)+'</td>'; }).join('')
           +'<td style="padding:2px;border:1px solid #e2e8f0"><img src="'+_pxEsc(r.sig||"")+'" style="height:34px;display:block;margin:auto"></td><td style="padding:4px;border:1px solid #e2e8f0;font-size:11.5px;white-space:nowrap">'+(r.at?new Date(r.at).toLocaleString("ko-KR"):"")+'</td>'
           +'<td style="padding:4px;border:1px solid #e2e8f0"><button class="btn btn-s" style="background:#dc2626;color:#fff" onclick="_pxDel(\''+_pxEsc(r._k)+'\')">삭제</button></td></tr>';
       });
@@ -67,10 +71,10 @@ function _pxDraw(){
     +'<label style="font-size:13px;font-weight:800">총회 일시<input id="pxDate" style="'+I+'" value="'+_pxEsc(C.date||"")+'" placeholder="예: '+Y+'. 1. 10.(토) 18:00"></label>'
     +'<label style="font-size:13px;font-weight:800">장소<input id="pxPlace" style="'+I+'" value="'+_pxEsc(C.place||"")+'"></label>'
     +'<label style="font-size:13px;font-weight:800">수임인 기본값 (회원이 바꿀 수 있음)<input id="pxDlg" style="'+I+'" value="'+_pxEsc(C.dlg||"회장")+'"></label>'
-    +'<label style="font-size:13px;font-weight:800">안건 이름<input id="pxAgenda" style="'+I+'" value="'+_pxEsc(C.agenda||"정관 변경 및 개정의 건")+'"></label></div>';
-  h+='<div style="font-size:12.5px;color:#475569;margin:10px 0 4px">안건 세부 — 바뀌는 글자는 <b>**글자**</b> 처럼 별 두 개로 감싸면 현행은 밑줄, 개정안은 <b style="color:#b91c1c">빨간 글씨</b>로 나와요</div><div id="pxItems">';
+    +'<label style="font-size:13px;font-weight:800">안건 이름<input id="pxAgenda" style="'+I+'" value="'+_pxEsc(C.agenda||"부의 안건 (제1호 ~ 제3호)")+'"></label></div>';
+  h+='<div style="font-size:12.5px;color:#475569;margin:10px 0 4px">안건 세부 — 현행이 없는 안건(선출·결산 등)은 현행 칸을 비우고 내용만 적어요 · 회원은 찬성/반대/🤝맡김(수임인 판단) 중 고름 · 바뀌는 글자는 <b>**글자**</b> 처럼 별 두 개로 감싸면 현행은 밑줄, 개정안은 <b style="color:#b91c1c">빨간 글씨</b>로 나와요</div><div id="pxItems">';
   its.forEach(function(it){ h+=_pxItemRow(it); });
-  h+='</div><button class="btn btn-s" style="background:#334155;color:#fff;margin-top:4px" onclick="document.getElementById(\'pxItems\').insertAdjacentHTML(\'beforeend\',_pxItemRow({}))">＋ 안건 줄 추가</button>';
+  h+='</div><button class="btn btn-s" style="background:#334155;color:#fff;margin-top:4px" onclick="document.getElementById(\'pxItems\').insertAdjacentHTML(\'beforeend\',_pxItemRow({}))">＋ 안건 줄 추가</button> <button class="btn btn-s" style="background:#0f766e;color:#fff;margin-top:4px" onclick="_pxFillDef()">↺ 기본 안건(제1호~제3호)으로 채우기</button>';
   h+='<div style="display:flex;gap:6px;justify-content:flex-end;margin-top:10px;flex-wrap:wrap">'
     +(C.vid?'<button class="btn" style="background:#7c3aed;color:#fff;font-weight:800" onclick="_pxSave(1)" title="받은 위임장은 그대로 두고, 새 총회용으로 처음부터 받아요">🆕 새 총회로 새로 받기</button>':'')
     +'<button class="btn" style="background:#15803d;color:#fff;font-weight:900" onclick="_pxSave(0)">💾 '+(C.vid?'고친 내용 저장':'저장하고 받기 시작')+'</button></div>';
@@ -81,8 +85,8 @@ function _pxItemRow(it){
   var T='width:100%;padding:6px;border:1px solid #94a3b8;border-radius:6px;box-sizing:border-box;font-size:13px;font-family:inherit';
   return '<div class="pxIt" style="display:grid;grid-template-columns:150px 1fr 1fr 34px;gap:6px;margin-bottom:6px;align-items:start">'
     +'<input class="pxArt" style="'+T+'" placeholder="조항" value="'+_pxEsc(it.art||"")+'">'
-    +'<textarea class="pxCur" rows="2" style="'+T+'" placeholder="현행">'+_pxEsc(it.cur||"")+'</textarea>'
-    +'<textarea class="pxNw" rows="2" style="'+T+'" placeholder="개정안">'+_pxEsc(it.nw||"")+'</textarea>'
+    +'<textarea class="pxCur" rows="2" style="'+T+'" placeholder="현행 (없으면 비워 두기)">'+_pxEsc(it.cur||"")+'</textarea>'
+    +'<textarea class="pxNw" rows="2" style="'+T+'" placeholder="개정안 / 내용">'+_pxEsc(it.nw||"")+'</textarea>'
     +'<button class="btn btn-s" style="background:#dc2626;color:#fff;padding:6px" onclick="this.parentNode.remove()" title="이 줄 빼기">✕</button></div>';
 }
 function _pxSave(fresh){
@@ -106,20 +110,20 @@ function _pxDel(k){
 // 🖨 위임장 한 장씩 (서명 그림 포함) + 맨 앞 집계표
 function _pxPrint(){
   var C=PX_CFG||{}, its=_pxItems(C), E=_pxEsc;
-  var cnt=its.map(function(){ return {y:0,n:0}; }); PX_ROWS.forEach(function(r){ its.forEach(function(_,i){ var x=(r.v||{})["a"+i]; if(x==="찬") cnt[i].y++; else if(x==="반") cnt[i].n++; }); });
+  var cnt=_pxCount(its);
   var dt=function(t){ var d=new Date(t); return d.getFullYear()+"년 "+(d.getMonth()+1)+"월 "+d.getDate()+"일"; };
   var sum='<div class="pg"><h1 style="letter-spacing:2px">위임장 집계표</h1><div class="c">'+E(C.org)+' '+E(C.title)+(C.date?' · '+E(C.date):'')+' · 위임장 '+PX_ROWS.length+'장</div>'
-    +'<table><tr><th style="width:8%">번호</th><th>안건</th><th style="width:14%">찬성</th><th style="width:14%">반대</th></tr>'+its.map(function(it,i){ return '<tr><td class="c">'+(i+1)+'</td><td>'+E(it.art)+'</td><td class="c"><b>'+cnt[i].y+'</b></td><td class="c"><b>'+cnt[i].n+'</b></td></tr>'; }).join('')+'</table>'
+    +'<table><tr><th style="width:8%">번호</th><th>안건</th><th style="width:12%">찬성</th><th style="width:12%">반대</th><th style="width:12%">맡김</th></tr>'+its.map(function(it,i){ return '<tr><td class="c">'+(i+1)+'</td><td>'+E(it.art)+'</td><td class="c"><b>'+cnt[i].y+'</b></td><td class="c"><b>'+cnt[i].n+'</b></td><td class="c"><b>'+cnt[i].d+'</b></td></tr>'; }).join('')+'</table>'
     +'<table style="margin-top:14px"><tr><th style="width:7%">#</th><th>위임인</th><th>수임인</th>'+its.map(function(_,i){ return '<th style="width:9%">'+(i+1)+'번</th>'; }).join('')+'<th style="width:22%">서명</th></tr>'
-    +PX_ROWS.map(function(r,n){ return '<tr><td class="c">'+(n+1)+'</td><td>'+E(r.nm)+'</td><td>'+E(r.dlg)+'</td>'+its.map(function(_,i){ var x=(r.v||{})["a"+i]; return '<td class="c">'+(x==="찬"?"찬성":x==="반"?"반대":"-")+'</td>'; }).join('')+'<td class="c"><img src="'+E(r.sig||"")+'" style="height:26px"></td></tr>'; }).join('')+'</table></div>';
+    +PX_ROWS.map(function(r,n){ return '<tr><td class="c">'+(n+1)+'</td><td>'+E(r.nm)+'</td><td>'+E(r.dlg)+'</td>'+its.map(function(_,i){ var x=(r.v||{})["a"+i]; return '<td class="c">'+_pxVw(x)+'</td>'; }).join('')+'<td class="c"><img src="'+E(r.sig||"")+'" style="height:26px"></td></tr>'; }).join('')+'</table></div>';
   var pages=PX_ROWS.map(function(r){
     return '<div class="pg"><h1>위 임 장</h1>'
       +'<table><tr><th rowspan="2" style="width:16%">수임인<br>(대리인)</th><th style="width:12%">성 명</th><td colspan="3">'+E(r.dlg)+'</td></tr><tr><th>연락처</th><td colspan="3"></td></tr>'
       +'<tr><th rowspan="2">위임인<br>(회 원)</th><th>성 명</th><td colspan="3"><b>'+E(r.nm)+'</b></td></tr><tr><th>연락처</th><td colspan="3">'+E(r.tel)+'</td></tr></table>'
-      +'<p class="tx">본인은 '+E(C.org)+' '+E(C.title)+(C.date?'('+E(C.date)+')':'')+'에 부득이한 사정으로 참석할 수 없어, 위 수임인에게 의결권 행사를 위임하며, 아래 안건에 대한 본인의 찬성·반대 의사는 아래 표시한 바와 같습니다.</p>'
+      +'<p class="tx">본인은 '+E(C.org)+' '+E(C.title)+(C.date?'('+E(C.date)+')':'')+'에 부득이한 사정으로 참석할 수 없어, 위 수임인에게 의결권 행사를 위임하며, 아래 안건에 대한 본인의 찬성·반대 의사는 아래 표시한 바와 같습니다. (「맡김」은 수임인이 판단하여 의결)</p>'
       +'<div class="ag">■ 위임 안건 : '+E(C.agenda)+'</div>'
-      +'<table><tr><th style="width:6%">번호</th><th style="width:15%">조 항</th><th>현 행</th><th>개 정 안</th><th style="width:8%">찬성</th><th style="width:8%">반대</th></tr>'
-      +its.map(function(it,i){ var x=(r.v||{})["a"+i]; return '<tr><td class="c">'+(i+1)+'</td><td class="c">'+E(it.art)+'</td><td>'+_pxMark(it.cur,"ud")+'</td><td>'+_pxMark(it.nw,"red")+'</td><td class="c ck">'+(x==="찬"?"✔":"")+'</td><td class="c ck">'+(x==="반"?"✔":"")+'</td></tr>'; }).join('')+'</table>'
+      +'<table><tr><th style="width:6%">번호</th><th style="width:15%">조 항</th><th>현 행</th><th>개 정 안</th><th style="width:7%">찬성</th><th style="width:7%">반대</th><th style="width:7%">맡김</th></tr>'
+      +its.map(function(it,i){ var x=(r.v||{})["a"+i]; return '<tr><td class="c">'+(i+1)+'</td><td class="c">'+E(it.art)+'</td>'+(it.cur?'<td>'+_pxMark(it.cur,"ud")+'</td><td>'+_pxMark(it.nw,"red")+'</td>':'<td colspan="2">'+_pxMark(it.nw,"red")+'</td>')+'<td class="c ck">'+(x==="찬"?"✔":"")+'</td><td class="c ck">'+(x==="반"?"✔":"")+'</td><td class="c ck">'+(x==="맡"?"✔":"")+'</td></tr>'; }).join('')+'</table>'
       +'<div class="dt">'+(r.at?dt(r.at):"")+'</div>'
       +'<div class="sg">위 임 인 : <b>'+E(r.nm)+'</b> <img src="'+E(r.sig||"")+'"> (서명)</div>'
       +'<div class="to">'+E(C.org)+'장 귀하</div>'
