@@ -15816,7 +15816,7 @@ function _bkAgmView(){
   h+='<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px"><b style="font-size:18px;flex:1">🏛 '+(Y+1)+'년 정기총회 자료 <span style="font-size:13px;color:#475569;font-weight:600">'+Y+'년 결산 + '+(Y+1)+'년 예산안 — 연도는 위 ◀ ▶</span></b>';
   h+='<button class="btn" style="background:#15803d;color:#fff;font-weight:900" onclick="bkProxyOpen()" title="참석 못 하는 회원에게 링크로 찬성·반대 + 서명 받기">📝 위임장 받기</button>'+'<button class="btn" style="background:#1d4ed8;color:#fff;font-weight:900" onclick="_bkAgmSave('+Y+')">💾 저장</button><button class="btn" style="background:#b45309;color:#fff;font-weight:900" onclick="_bkAgmSave('+Y+',1)">🖨 총회 자료 뽑기</button><button class="btn" style="background:#7c3aed;color:#fff;font-weight:900" onclick="_bkAgmSave('+Y+',2)" title="청년회 결산 + '+Y+'년 행사 전부의 결산(전년 대비 포함) + 사업계획·예산안 + 회의록·서명부">📚 전부 한 번에 뽑기</button></div>';
   h+='<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;margin-bottom:10px">'+inp("agDate","총회 일시",A.date,"예: "+(Y+1)+". 1. 10.(토) 18:00")+inp("agPlace","장소",A.place,"예: 법성포청년회 사무실")+'</div>';
-  h+='<div style="display:grid;gap:10px">'+ta("agAgenda","안건 (한 줄에 하나)",A.agenda,4)+ta("agPlan",(Y+1)+"년도 사업계획",A.plan,4,"주요 사업: 방역, 효사랑잔치, 정화활동 …")+ta("agOff","임원 명단 (직책 : 이름)",A.officers,5)+ta("agEtc","기타 안건",A.etc,3,"회비 인상, 회칙 개정 등")+'</div>';
+  h+='<div style="display:grid;gap:10px">'+ta("agAgenda","안건 (한 줄에 하나)",A.agenda,4)+ta("agPlan",(Y+1)+"년도 사업계획",A.plan,4,"주요 사업: 방역, 효사랑잔치, 정화활동 …")+ta("agOff","임원 명단 (직책 : 이름)",A.officers,5)+ta("agEtc","기타 안건 내용 (정관 변경 등 — 쓴 그대로 뽑혀요. 제목은 안건 칸에서 결산·임원이 아닌 줄)",A.etc,6,"예: 1. 제12조 제3·9·10·11호 삭제")+'</div>';
   var RSsel=(A.rs&&A.rs.length)?A.rs:["monthly","gov","evtscale","pnl"];
   var ACs=_bkAccts(), ACsel=(A.accts&&A.accts.length)?A.accts:ACs.filter(function(a){ return !BK_SEL||BK_SEL[a._k]!==false; }).map(function(a){ return a._k; });
   h+='<div style="margin-top:10px;font-size:13.5px;background:#f0fdf4;border:1px solid #86efac;border-radius:8px;padding:8px 10px"><b>🏦 결산에 넣을 통장</b> <span style="font-size:12px;color:#475569">여러 개 고르면 월별 정산은 통장별 표 + 합계 표로 나와요</span><div style="display:flex;gap:14px;flex-wrap:wrap;margin-top:6px">'
@@ -15900,6 +15900,11 @@ function _bkEvtScaleHtml(Y,A,ED,EV){
       +'<div style="font-size:12px;color:#475569;margin-top:6px;line-height:1.6">· 지원처 = 그 사업 세입에 적힌 지원금 주는 곳 · 지원금 = 지원처 돈으로 쓴 금액 · 자부담 = 청년회 통장에서 낸 금액<br>· 청년회 결산에 들어간 금액 = 그 사업과 짝인 청년회 통장 대분류의 '+Y+'년 수입(귀속·후원 등)·지출(자부담 등)</div>';
   return h;
 }
+// 기타 안건 쪽 제목 = 안건 칸에서 결산·사업계획·임원이 아닌 줄 (예: 「정관 변경 및 개정의 건」) — 번호는 빼고
+function _bkAgmEtcTitle(lines){
+  var t=(lines||[]).filter(function(x){ return !/결산|실적|사업계획|예산|임원|선출|선임/.test(x); }).map(function(x){ return String(x).replace(/^\s*제\s*\d+\s*호\s*(의안)?\s*[:：.]?\s*/,"").trim(); }).filter(Boolean);
+  return t.length?t.join(" · "):"기타 안건";
+}
 function _bkAgmDoc(Y,A,ED){
   A=Object.assign({},A); if(!String(A.agenda||"").trim()) A.agenda=_bkAgmDef(Y).agenda;   // 안건 비면 기본 안건
   var org=(typeof SYS_PARENT!=="undefined"&&SYS_PARENT)||(typeof SYS_NAME!=="undefined"?SYS_NAME:""), N=Y+1;
@@ -15948,7 +15953,7 @@ function _bkAgmDoc(Y,A,ED){
   // 제3호 임원
   var off=nl(A.officers);
   if(P('officers')) h+='<div class="pg">'+sec('임원 명단')+'<table style="border-collapse:collapse;width:100%;font-size:14px"><tr><td style="'+H+';width:60px">번호</td><td style="'+H+'">직책</td><td style="'+H+'">성명</td><td style="'+H+'">비고</td></tr>'+off.map(function(l,i){ var p=l.split(/\s*[:：]\s*/); return '<tr><td style="'+td+';text-align:center">'+(i+1)+'</td><td style="'+td+';text-align:center">'+(p[1]!=null?p[0]:'')+'</td><td style="'+td+';text-align:center">'+(p[1]!=null?p[1]:p[0])+'</td><td style="'+td+'"></td></tr>'; }).join('')+'</table>';
-  if(P('officers')) h+='<div style="margin-top:24px">'+sec('기타 안건')+'<div style="font-size:14px;line-height:1.9;white-space:pre-line;min-height:60mm;border:1px solid #000;padding:10px">'+esc(A.etc||"")+'</div></div></div>';
+  if(P('officers')) h+='<div style="margin-top:24px">'+sec(_bkAgmEtcTitle(nl(A.agenda)))+'<div style="font-size:14px;line-height:1.9;white-space:pre-line;min-height:60mm;border:1px solid #000;padding:10px">'+esc(A.etc||"")+'</div></div></div>';
   // 회의록
   var act=_fbMemList().filter(function(m){ return !(m.endYm&&m.endYm<_ymNow()); });
   if(P('minutes')){
