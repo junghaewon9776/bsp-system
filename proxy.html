@@ -31,6 +31,12 @@ input[type=text],input[type=tel]{width:100%;padding:11px;font-size:16px;border:1
 .btn{border:none;border-radius:10px;padding:13px 16px;font-size:17px;font-weight:900;cursor:pointer;color:#fff}
 .note{font-size:12.5px;color:#64748b;line-height:1.6}
 .ok{text-align:center;padding:30px 10px}
+.doc{background:#fff;border:1px solid #94a3b8;box-shadow:0 2px 10px rgba(0,0,0,.12);padding:22px 16px;margin:10px 0;color:#000;font-size:13px}
+.doc h2{text-align:center;font-size:24px;letter-spacing:12px;margin:0 0 14px}
+.doc table{border-collapse:collapse;width:100%}.doc th,.doc td{border:1px solid #000;padding:5px 6px;font-size:12.5px;vertical-align:middle}.doc th{background:#e8e8e8;font-weight:700;white-space:nowrap;padding:5px 3px}
+.doc .c{text-align:center}.doc .ck{font-size:17px;font-weight:900;text-align:center}.doc .tx{line-height:1.8;margin:12px 0}
+.doc .sg{text-align:right;font-size:15px;margin-top:14px}.doc .sg img{height:46px;vertical-align:middle;margin:0 4px}.doc .to{text-align:center;font-size:19px;font-weight:800;margin-top:16px}
+#ov{position:fixed;inset:0;background:rgba(15,23,42,.6);z-index:50;overflow:auto;padding:12px}
 </style>
 </head><body>
 <div class="wrap" id="app"><div class="card ok">불러오는 중…</div></div>
@@ -65,6 +71,7 @@ function draw(){
   h+='</div>';
   h+='<div class="card"><label class="f" style="margin-top:0">✍ 서명 (손가락으로 이름을 써 주세요)</label><canvas id="pad"></canvas>'
     +'<div style="text-align:right;margin-top:6px"><button class="btn" style="background:#64748b;padding:7px 14px;font-size:14px" onclick="clr()">지우고 다시</button></div></div>';
+  h+='<button class="btn" style="background:#1d4ed8;width:100%;font-size:17px;padding:13px;margin-bottom:8px" onclick="preview()">📄 위임장 미리보기</button>';
   h+='<button class="btn" style="background:#15803d;width:100%;font-size:19px;padding:16px" onclick="send()">📝 위임장 내기</button>'
     +'<div class="note" style="margin:10px 2px 30px">낸 위임장은 '+esc(CFG.org||"본 회")+' 임원만 볼 수 있고, 총회 의결 외에는 쓰지 않아요.</div>';
   A.innerHTML=h; padInit();
@@ -87,6 +94,26 @@ function sigData(){   // 작게 줄여서 저장 (가로 480)
   var c=document.getElementById("pad"), o=document.createElement("canvas"); o.width=480; o.height=Math.round(480*c.height/c.width);
   var g=o.getContext("2d"); g.fillStyle="#fff"; g.fillRect(0,0,o.width,o.height); g.drawImage(c,0,0,o.width,o.height); return o.toDataURL("image/png");
 }
+// 📄 위임장 문서 모양 (미리보기·제출 뒤 확인)
+function docHtml(r){
+  var dt=new Date(r.at||Date.now()), V2=r.v||{};
+  return '<div class="doc"><h2>위 임 장</h2>'
+    +'<table><tr><th rowspan="2" style="width:20%">수임인<br>(대리인)</th><th style="width:16%">성 명</th><td>'+esc(r.dlg||"")+'</td></tr><tr><th>연락처</th><td></td></tr>'
+    +'<tr><th rowspan="2">위임인<br>(회 원)</th><th>성 명</th><td><b>'+esc(r.nm||"")+'</b></td></tr><tr><th>연락처</th><td>'+esc(r.tel||"")+'</td></tr></table>'
+    +'<div class="tx">본인은 '+esc(CFG.org||"")+' '+esc(CFG.title||"")+(CFG.date?'('+esc(CFG.date)+')':'')+'에 부득이한 사정으로 참석할 수 없어, 위 수임인에게 의결권 행사를 위임하며, 아래 안건에 대한 본인의 찬성·반대 의사는 아래 표시한 바와 같습니다. (「맡김」은 수임인이 판단하여 의결)</div>'
+    +'<div style="font-weight:800;margin-bottom:5px">■ '+esc(CFG.agenda||"위임 안건")+'</div>'
+    +'<table><tr><th style="width:7%">번호</th><th>안 건</th><th style="width:11%">찬성</th><th style="width:11%">반대</th><th style="width:11%">맡김</th></tr>'
+    +CFG.items.map(function(it,i){ var x=V2["a"+i]; return '<tr><td class="c">'+(i+1)+'</td><td><b>'+esc(it.art||"")+'</b>'+(it.cur?'<div style="font-size:11.5px;margin-top:2px">현행: '+mark(it.cur,"ud")+'</div><div style="font-size:11.5px">개정: '+mark(it.nw,"red")+'</div>':(it.nw?'<div style="font-size:11.5px;margin-top:2px">'+mark(it.nw,"red")+'</div>':''))+'</td><td class="ck">'+(x==="찬"?"✔":"")+'</td><td class="ck">'+(x==="반"?"✔":"")+'</td><td class="ck">'+(x==="맡"?"✔":"")+'</td></tr>'; }).join('')+'</table>'
+    +'<div style="text-align:center;font-size:15px;margin-top:16px">'+dt.getFullYear()+'년 '+(dt.getMonth()+1)+'월 '+dt.getDate()+'일</div>'
+    +'<div class="sg">위 임 인 : <b>'+esc(r.nm||"")+'</b> '+(r.sig?'<img src="'+r.sig+'">':'<span style="color:#94a3b8">(서명)</span>')+'</div>'
+    +'<div class="to">'+esc(CFG.org||"")+'장 귀하</div></div>';
+}
+function curRow(){ var v={}; CFG.items.forEach(function(_,i){ if(V[i]) v["a"+i]=V[i]; }); return {nm:val("nm"), tel:val("tel"), dlg:val("dlg"), v:v, sig:SIG_DIRTY?sigData():"", at:Date.now()}; }
+function preview(){
+  var o=document.createElement("div"); o.id="ov";
+  o.innerHTML='<div style="max-width:640px;margin:0 auto">'+docHtml(curRow())+'<button class="btn" style="background:#475569;width:100%;margin-top:6px" onclick="document.getElementById(\'ov\').remove()">닫고 계속 쓰기</button></div>';
+  document.body.appendChild(o);
+}
 function send(){
   var nm=val("nm"), tel=val("tel").replace(/[^\d-]/g,""), dlg=val("dlg");
   if(!nm) return alert("성명을 넣어 주세요");
@@ -102,6 +129,7 @@ function send(){
     var t=new Date().toLocaleString("ko-KR"); try{ localStorage.setItem("proxy_done_"+CFG.vid,t); }catch(e){}
     document.getElementById("app").innerHTML='<div class="card ok"><div style="font-size:48px">✅</div><h2 style="margin:6px 0">위임장을 냈어요</h2><div style="font-size:15px;line-height:1.8">'+esc(nm)+' 님 → 수임인 '+esc(dlg)+'<br>'
       +CFG.items.map(function(it,i){ return (i+1)+'. '+esc(it.art)+' : <b style="color:'+(V[i]==="찬"?"#1d4ed8":V[i]==="반"?"#dc2626":"#7c3aed")+'">'+(V[i]==="찬"?"찬성":V[i]==="반"?"반대":"수임인에게 맡김")+'</b>'; }).join('<br>')+'</div><div class="note" style="margin-top:14px">이 창은 닫아도 돼요. 고칠 게 있으면 임원에게 말해 주세요.</div></div>';
+    document.getElementById("app").insertAdjacentHTML("beforeend",'<div style="font-weight:800;margin:14px 2px 4px">📄 낸 위임장</div>'+docHtml(row));
   }).catch(function(e){ if(b){ b.disabled=false; b.textContent="📝 위임장 내기"; } alert("보내지 못했어요 — 잠시 후 다시 해 주세요\n("+(e&&e.message||e)+")"); });
 }
 fbDb.ref("/main/PubCfg/Proxy").once("value").then(function(s){ CFG=s.val(); if(CFG&&CFG.items&&!Array.isArray(CFG.items)) CFG.items=Object.keys(CFG.items).sort(function(a,b){return a-b;}).map(function(k){return CFG.items[k];}); draw(); })
