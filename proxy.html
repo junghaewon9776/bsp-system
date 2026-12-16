@@ -31,6 +31,7 @@ input[type=text],input[type=tel]{width:100%;padding:11px;font-size:16px;border:1
 .btn{border:none;border-radius:10px;padding:13px 16px;font-size:17px;font-weight:900;cursor:pointer;color:#fff}
 .note{font-size:12.5px;color:#64748b;line-height:1.6}
 .ok{text-align:center;padding:30px 10px}
+.cmw{margin-top:6px}.cmt{font-size:13.5px;color:#475569;text-decoration:underline;cursor:pointer}.cmb{width:100%;box-sizing:border-box;font-size:15px;padding:8px;border:1px solid #cbd5e1;border-radius:8px;font-family:inherit;margin-top:4px}
 .doc{background:#fff;border:1px solid #94a3b8;box-shadow:0 2px 10px rgba(0,0,0,.12);padding:22px 16px;margin:10px 0;color:#000;font-size:13px}
 .doc h2{text-align:center;font-size:24px;letter-spacing:12px;margin:0 0 14px}
 .doc table{border-collapse:collapse;width:100%}.doc th,.doc td{border:1px solid #000;padding:5px 6px;font-size:12.5px;vertical-align:middle}.doc th{background:#e8e8e8;font-weight:700;white-space:nowrap;padding:5px 3px}
@@ -66,7 +67,8 @@ function draw(){
   h+='<div class="card"><div style="font-weight:900;font-size:16px;margin-bottom:8px">■ '+esc(CFG.agenda||"안건")+'</div>';
   CFG.items.forEach(function(it,i){
     h+='<div class="it"><div class="t">'+(i+1)+'. '+esc(it.art||"")+'</div>'+(it.cur?'<div class="cmp"><div><b class="h">현 행</b>'+mark(it.cur,"ud")+'</div><div class="nw"><b class="h">개 정 안</b>'+mark(it.nw,"red")+'</div></div>':(it.nw?'<div class="one">'+mark(it.nw,"red")+'</div>':''))
-      +'<div class="vt"><label class="y'+(V[i]==="찬"?" on":"")+'" onclick="pick('+i+',\'찬\')">⭕ 찬성</label><label class="n'+(V[i]==="반"?" on":"")+'" onclick="pick('+i+',\'반\')">✖ 반대</label><label class="d'+(V[i]==="맡"?" on":"")+'" onclick="pick('+i+',\'맡\')">🤝 맡김</label></div></div>';
+      +'<div class="vt"><label class="y'+(V[i]==="찬"?" on":"")+'" onclick="pick('+i+',\'찬\')">⭕ 찬성</label><label class="n'+(V[i]==="반"?" on":"")+'" onclick="pick('+i+',\'반\')">✖ 반대</label><label class="d'+(V[i]==="맡"?" on":"")+'" onclick="pick('+i+',\'맡\')">🤝 맡김</label></div>'
+      +'<div class="cmw"><a class="cmt" onclick="cmOpen('+i+')">✏ 반대 이유 · 수정 의견 적기 (선택)</a><textarea class="cmb" id="cm'+i+'" rows="3" maxlength="500" placeholder="예) 연임 제한은 2회로 하면 좋겠습니다" style="display:none"></textarea></div></div>';
   });
   h+='</div>';
   h+='<div class="card"><label class="f" style="margin-top:0">✍ 서명 (손가락으로 이름을 써 주세요)</label><canvas id="pad"></canvas>'
@@ -76,7 +78,9 @@ function draw(){
     +'<div class="note" style="margin:10px 2px 30px">낸 위임장은 '+esc(CFG.org||"본 회")+' 임원만 볼 수 있고, 총회 의결 외에는 쓰지 않아요.</div>';
   A.innerHTML=h; padInit();
 }
-function pick(i,v){ V[i]=v; var it=document.querySelectorAll(".it")[i]; if(!it) return; it.querySelector("label.y").classList.toggle("on",v==="찬"); it.querySelector("label.n").classList.toggle("on",v==="반"); it.querySelector("label.d").classList.toggle("on",v==="맡"); }
+function cmOpen(i){ var t=document.getElementById("cm"+i); if(!t) return; t.style.display="block"; var a=t.previousElementSibling; if(a) a.style.display="none"; t.focus(); }
+function cmAll(){ var o={}; CFG.items.forEach(function(_,i){ var x=val("cm"+i); if(x) o["a"+i]=x; }); return o; }
+function pick(i,v){ V[i]=v; if(v==="반"){ var t=document.getElementById("cm"+i); if(t&&t.style.display==="none"){ t.style.display="block"; var a=t.previousElementSibling; if(a) a.style.display="none"; t.placeholder="반대하는 이유나 이렇게 바꾸자는 의견 (선택)"; } } var it=document.querySelectorAll(".it")[i]; if(!it) return; it.querySelector("label.y").classList.toggle("on",v==="찬"); it.querySelector("label.n").classList.toggle("on",v==="반"); it.querySelector("label.d").classList.toggle("on",v==="맡"); }
 function val(id){ var e=document.getElementById(id); return e?String(e.value||"").trim():""; }
 var SIG_DIRTY=false;
 function padInit(){
@@ -103,12 +107,12 @@ function docHtml(r){
     +'<div class="tx">본인은 '+esc(CFG.org||"")+' '+esc(CFG.title||"")+(CFG.date?'('+esc(CFG.date)+')':'')+'에 부득이한 사정으로 참석할 수 없어, 위 수임인에게 의결권 행사를 위임하며, 아래 안건에 대한 본인의 찬성·반대 의사는 아래 표시한 바와 같습니다. (「맡김」은 수임인이 판단하여 의결)</div>'
     +'<div style="font-weight:800;margin-bottom:5px">■ '+esc(CFG.agenda||"위임 안건")+'</div>'
     +'<table><tr><th style="width:7%">번호</th><th>안 건</th><th style="width:11%">찬성</th><th style="width:11%">반대</th><th style="width:11%">맡김</th></tr>'
-    +CFG.items.map(function(it,i){ var x=V2["a"+i]; return '<tr><td class="c">'+(i+1)+'</td><td><b>'+esc(it.art||"")+'</b>'+(it.cur?'<div style="font-size:11.5px;margin-top:2px">현행: '+mark(it.cur,"ud")+'</div><div style="font-size:11.5px">개정: '+mark(it.nw,"red")+'</div>':(it.nw?'<div style="font-size:11.5px;margin-top:2px">'+mark(it.nw,"red")+'</div>':''))+'</td><td class="ck">'+(x==="찬"?"✔":"")+'</td><td class="ck">'+(x==="반"?"✔":"")+'</td><td class="ck">'+(x==="맡"?"✔":"")+'</td></tr>'; }).join('')+'</table>'
+    +CFG.items.map(function(it,i){ var x=V2["a"+i]; return '<tr><td class="c">'+(i+1)+'</td><td><b>'+esc(it.art||"")+'</b>'+(it.cur?'<div style="font-size:11.5px;margin-top:2px">현행: '+mark(it.cur,"ud")+'</div><div style="font-size:11.5px">개정: '+mark(it.nw,"red")+'</div>':(it.nw?'<div style="font-size:11.5px;margin-top:2px">'+mark(it.nw,"red")+'</div>':''))+((r.cm||{})["a"+i]?'<div style="font-size:11.5px;margin-top:3px;color:#7c2d12">💬 '+esc(r.cm["a"+i])+'</div>':'')+'</td><td class="ck">'+(x==="찬"?"✔":"")+'</td><td class="ck">'+(x==="반"?"✔":"")+'</td><td class="ck">'+(x==="맡"?"✔":"")+'</td></tr>'; }).join('')+'</table>'
     +'<div style="text-align:center;font-size:15px;margin-top:16px">'+dt.getFullYear()+'년 '+(dt.getMonth()+1)+'월 '+dt.getDate()+'일</div>'
     +'<div class="sg">위 임 인 : <b>'+esc(r.nm||"")+'</b> '+(r.sig?'<img src="'+r.sig+'">':'<span style="color:#94a3b8">(서명)</span>')+'</div>'
     +'<div class="to">'+esc(CFG.org||"")+'장 귀하</div></div>';
 }
-function curRow(){ var v={}; CFG.items.forEach(function(_,i){ if(V[i]) v["a"+i]=V[i]; }); return {nm:val("nm"), tel:val("tel"), dlg:val("dlg"), v:v, sig:SIG_DIRTY?sigData():"", at:Date.now()}; }
+function curRow(){ var v={}; CFG.items.forEach(function(_,i){ if(V[i]) v["a"+i]=V[i]; }); return {nm:val("nm"), tel:val("tel"), dlg:val("dlg"), cm:cmAll(), v:v, sig:SIG_DIRTY?sigData():"", at:Date.now()}; }
 function preview(){
   var o=document.createElement("div"); o.id="ov";
   o.innerHTML='<div style="max-width:640px;margin:0 auto">'+docHtml(curRow())+'<button class="btn" style="background:#475569;width:100%;margin-top:6px" onclick="document.getElementById(\'ov\').remove()">닫고 계속 쓰기</button></div>';
@@ -123,7 +127,7 @@ function send(){
   if(!SIG_DIRTY) return alert("서명을 해 주세요");
   var v={}; CFG.items.forEach(function(_,i){ v["a"+i]=V[i]; });
   var ref=fbDb.ref("/main/Mod_Proxy").push(), key=ref.key;
-  var row={_id:key, vid:CFG.vid, nm:nm, tel:tel, dlg:dlg, v:v, sig:sigData(), at:Date.now(), n:CFG.items.length};
+  var row={_id:key, vid:CFG.vid, nm:nm, tel:tel, dlg:dlg, cm:cmAll(), v:v, sig:sigData(), at:Date.now(), n:CFG.items.length};
   var b=document.querySelector(".btn[onclick='send()']"); if(b){ b.disabled=true; b.textContent="보내는 중…"; }
   ref.set(row).then(function(){
     var t=new Date().toLocaleString("ko-KR"); try{ localStorage.setItem("proxy_done_"+CFG.vid,t); }catch(e){}
