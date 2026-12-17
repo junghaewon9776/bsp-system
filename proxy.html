@@ -49,12 +49,13 @@ input[type=text],input[type=tel]{width:100%;padding:11px;font-size:16px;border:1
 // 📝 위임장 온라인 제출 — 설정: /main/PubCfg/Proxy (관리 화면 🏛 총회 자료 → 📝 위임장 받기)
 //    제출: /main/Mod_Proxy/{key} (새로 쓰기만 가능, 읽기는 관리자만)
 var CFG=null, V={};
+function ALL(){ return !CFG||CFG.mode!=="item"; }   // 기본 = 일체 위임 (찬반 없이 서명만) · "item" = 안건별 찬반
 function esc(s){ return String(s==null?"":s).replace(/[&<>"']/g,function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
 // **글자** = 바뀌는 부분 (현행은 밑줄, 개정안은 빨간 글씨)
 function mark(s,cls){ return esc(s).replace(/\*\*(.+?)\*\*/g,'<span class="'+cls+'">$1</span>').replace(/\n/g,"<br>"); }
 function draw(){
   var A=document.getElementById("app");
-  if(!CFG||!CFG.items||!CFG.items.length){ A.innerHTML='<div class="card ok">지금은 받는 위임장이 없어요.</div>'; return; }
+  if(!CFG||(!ALL()&&(!CFG.items||!CFG.items.length))||!CFG.vid){ A.innerHTML='<div class="card ok">지금은 받는 위임장이 없어요.</div>'; return; }
   if(!CFG.open){ A.innerHTML='<div class="card ok"><b>'+esc(CFG.title||"위임장")+'</b><br><br>위임장 받기가 마감되었어요.</div>'; return; }
   var done=null; try{ done=localStorage.getItem("proxy_done_"+CFG.vid); }catch(e){}
   var h='<div class="card"><h1>위 임 장</h1><div class="sub">'+esc(CFG.org||"")+' '+esc(CFG.title||"")+'</div>'
@@ -63,7 +64,10 @@ function draw(){
   h+='<div class="card"><label class="f">위임인 (본인) 성명 *</label><input type="text" id="nm" autocomplete="name">'
     +'<label class="f">연락처 *</label><input type="tel" id="tel" inputmode="tel" placeholder="010-0000-0000">'
     +'<label class="f">수임인 (대신 의결할 사람) *</label><input type="text" id="dlg" value="'+esc(CFG.dlg||"")+'">'
-    +'<div class="note" style="margin-top:6px">본인은 위 총회에 부득이한 사정으로 참석할 수 없어, 위 수임인에게 의결권 행사를 위임하며 아래 안건에 대한 찬성·반대 의사는 아래 고른 바와 같습니다. (「🤝 맡김」은 수임인이 판단해 의결)</div></div>';
+    +(ALL()?'<div class="note" style="margin-top:6px;font-size:14px;color:#0f172a">본인은 위 총회에 부득이한 사정으로 참석할 수 없어, 위 수임인에게 <b>'+esc(CFG.title||"총회")+'에 상정되는 안건 일체에 관한 의결권 행사를 위임</b>합니다.</div><div class="note" style="margin-top:6px">※ 수임인은 본인을 대신해 의결하며, 그 결과는 본인이 직접 의결한 것과 같아요.<br>※ 안건에 반대하시거나 의견이 있으면 총회에 직접 나와 말씀해 주세요.</div></div>'
+      :'<div class="note" style="margin-top:6px">본인은 위 총회에 부득이한 사정으로 참석할 수 없어, 위 수임인에게 의결권 행사를 위임하며 아래 안건에 대한 찬성·반대 의사는 아래 고른 바와 같습니다. (「🤝 맡김」은 수임인이 판단해 의결)</div></div>');
+  if(ALL()){ if(CFG.items&&CFG.items.length) h+='<div class="card"><div style="font-weight:900;font-size:15px;margin-bottom:6px">📋 참고 — 이번 총회 안건</div><div style="font-size:14px;line-height:1.8">'+CFG.items.map(function(it){ return '· '+esc(it.art||""); }).join('<br>')+'</div></div>'; }
+  else {
   h+='<div class="card"><div style="font-weight:900;font-size:16px;margin-bottom:8px">■ '+esc(CFG.agenda||"안건")+'</div>';
   CFG.items.forEach(function(it,i){
     h+='<div class="it"><div class="t">'+(i+1)+'. '+esc(it.art||"")+'</div>'+(it.cur?'<div class="cmp"><div><b class="h">현 행</b>'+mark(it.cur,"ud")+'</div><div class="nw"><b class="h">개 정 안</b>'+mark(it.nw,"red")+'</div></div>':(it.nw?'<div class="one">'+mark(it.nw,"red")+'</div>':''))
@@ -71,6 +75,7 @@ function draw(){
       +'<div class="cmw"><a class="cmt" onclick="cmOpen('+i+')">✏ 반대 이유 · 수정 의견 적기 (선택)</a><textarea class="cmb" id="cm'+i+'" rows="3" maxlength="500" placeholder="예) 연임 제한은 2회로 하면 좋겠습니다" style="display:none"></textarea></div></div>';
   });
   h+='</div>';
+  }
   h+='<div class="card"><label class="f" style="margin-top:0">✍ 서명 (손가락으로 이름을 써 주세요)</label><canvas id="pad"></canvas>'
     +'<div style="text-align:right;margin-top:6px"><button class="btn" style="background:#64748b;padding:7px 14px;font-size:14px" onclick="clr()">지우고 다시</button></div></div>';
   h+='<button class="btn" style="background:#1d4ed8;width:100%;font-size:17px;padding:13px;margin-bottom:8px" onclick="preview()">📄 위임장 미리보기</button>';
@@ -104,15 +109,15 @@ function docHtml(r){
   return '<div class="doc"><h2>위 임 장</h2>'
     +'<table><tr><th rowspan="2" style="width:20%">수임인<br>(대리인)</th><th style="width:16%">성 명</th><td>'+esc(r.dlg||"")+'</td></tr><tr><th>연락처</th><td></td></tr>'
     +'<tr><th rowspan="2">위임인<br>(회 원)</th><th>성 명</th><td><b>'+esc(r.nm||"")+'</b></td></tr><tr><th>연락처</th><td>'+esc(r.tel||"")+'</td></tr></table>'
-    +'<div class="tx">본인은 '+esc(CFG.org||"")+' '+esc(CFG.title||"")+(CFG.date?'('+esc(CFG.date)+')':'')+'에 부득이한 사정으로 참석할 수 없어, 위 수임인에게 의결권 행사를 위임하며, 아래 안건에 대한 본인의 찬성·반대 의사는 아래 표시한 바와 같습니다. (「맡김」은 수임인이 판단하여 의결)</div>'
+    +(ALL()?'<div class="tx" style="font-size:14px;line-height:2;margin:18px 0">본인은 '+esc(CFG.org||"")+' '+esc(CFG.title||"")+(CFG.date?'('+esc(CFG.date)+')':'')+'에 부득이한 사정으로 참석할 수 없어, 위 수임인에게 <b>'+esc(CFG.title||"총회")+'에 상정되는 안건 일체에 관한 의결권 행사를 위임</b>합니다.</div><div style="font-size:11.5px;line-height:1.7">※ 수임인은 위임인을 대신하여 총회 안건에 대한 의결권을 행사하며, 그 결과는 위임인이 직접 의결한 것과 같은 효력을 가집니다.</div>':'<div class="tx">본인은 '+esc(CFG.org||"")+' '+esc(CFG.title||"")+(CFG.date?'('+esc(CFG.date)+')':'')+'에 부득이한 사정으로 참석할 수 없어, 위 수임인에게 의결권 행사를 위임하며, 아래 안건에 대한 본인의 찬성·반대 의사는 아래 표시한 바와 같습니다. (「맡김」은 수임인이 판단하여 의결)</div>'
     +'<div style="font-weight:800;margin-bottom:5px">■ '+esc(CFG.agenda||"위임 안건")+'</div>'
     +'<table><tr><th style="width:7%">번호</th><th>안 건</th><th style="width:11%">찬성</th><th style="width:11%">반대</th><th style="width:11%">맡김</th></tr>'
-    +CFG.items.map(function(it,i){ var x=V2["a"+i]; return '<tr><td class="c">'+(i+1)+'</td><td><b>'+esc(it.art||"")+'</b>'+(it.cur?'<div style="font-size:11.5px;margin-top:2px">현행: '+mark(it.cur,"ud")+'</div><div style="font-size:11.5px">개정: '+mark(it.nw,"red")+'</div>':(it.nw?'<div style="font-size:11.5px;margin-top:2px">'+mark(it.nw,"red")+'</div>':''))+((r.cm||{})["a"+i]?'<div style="font-size:11.5px;margin-top:3px;color:#7c2d12">💬 '+esc(r.cm["a"+i])+'</div>':'')+'</td><td class="ck">'+(x==="찬"?"✔":"")+'</td><td class="ck">'+(x==="반"?"✔":"")+'</td><td class="ck">'+(x==="맡"?"✔":"")+'</td></tr>'; }).join('')+'</table>'
+    +CFG.items.map(function(it,i){ var x=V2["a"+i]; return '<tr><td class="c">'+(i+1)+'</td><td><b>'+esc(it.art||"")+'</b>'+(it.cur?'<div style="font-size:11.5px;margin-top:2px">현행: '+mark(it.cur,"ud")+'</div><div style="font-size:11.5px">개정: '+mark(it.nw,"red")+'</div>':(it.nw?'<div style="font-size:11.5px;margin-top:2px">'+mark(it.nw,"red")+'</div>':''))+((r.cm||{})["a"+i]?'<div style="font-size:11.5px;margin-top:3px;color:#7c2d12">💬 '+esc(r.cm["a"+i])+'</div>':'')+'</td><td class="ck">'+(x==="찬"?"✔":"")+'</td><td class="ck">'+(x==="반"?"✔":"")+'</td><td class="ck">'+(x==="맡"?"✔":"")+'</td></tr>'; }).join('')+'</table>')
     +'<div style="text-align:center;font-size:15px;margin-top:16px">'+dt.getFullYear()+'년 '+(dt.getMonth()+1)+'월 '+dt.getDate()+'일</div>'
     +'<div class="sg">위 임 인 : <b>'+esc(r.nm||"")+'</b> '+(r.sig?'<img src="'+r.sig+'">':'<span style="color:#94a3b8">(서명)</span>')+'</div>'
     +'<div class="to">'+esc(CFG.org||"")+'장 귀하</div></div>';
 }
-function curRow(){ var v={}; CFG.items.forEach(function(_,i){ if(V[i]) v["a"+i]=V[i]; }); return {nm:val("nm"), tel:val("tel"), dlg:val("dlg"), cm:cmAll(), v:v, sig:SIG_DIRTY?sigData():"", at:Date.now()}; }
+function curRow(){ var v={}; (ALL()?[]:CFG.items).forEach(function(_,i){ if(V[i]) v["a"+i]=V[i]; }); return {nm:val("nm"), tel:val("tel"), dlg:val("dlg"), cm:cmAll(), v:v, sig:SIG_DIRTY?sigData():"", at:Date.now()}; }
 function preview(){
   var o=document.createElement("div"); o.id="ov";
   o.innerHTML='<div style="max-width:640px;margin:0 auto">'+docHtml(curRow())+'<button class="btn" style="background:#475569;width:100%;margin-top:6px" onclick="document.getElementById(\'ov\').remove()">닫고 계속 쓰기</button></div>';
@@ -123,20 +128,20 @@ function send(){
   if(!nm) return alert("성명을 넣어 주세요");
   if(tel.replace(/\D/g,"").length<9) return alert("연락처를 넣어 주세요");
   if(!dlg) return alert("수임인(대신 의결할 사람)을 넣어 주세요");
-  for(var i=0;i<CFG.items.length;i++) if(!V[i]) return alert((i+1)+"번 안건의 찬성·반대·맡김 중 하나를 골라 주세요");
+  if(!ALL()) for(var i=0;i<CFG.items.length;i++) if(!V[i]) return alert((i+1)+"번 안건의 찬성·반대·맡김 중 하나를 골라 주세요");
   if(!SIG_DIRTY) return alert("서명을 해 주세요");
-  var v={}; CFG.items.forEach(function(_,i){ v["a"+i]=V[i]; });
+  var v={}; if(!ALL()) CFG.items.forEach(function(_,i){ v["a"+i]=V[i]; });
   var ref=fbDb.ref("/main/Mod_Proxy").push(), key=ref.key;
-  var row={_id:key, vid:CFG.vid, nm:nm, tel:tel, dlg:dlg, cm:cmAll(), v:v, sig:sigData(), at:Date.now(), n:CFG.items.length};
+  var row={_id:key, vid:CFG.vid, nm:nm, tel:tel, dlg:dlg, cm:ALL()?{}:cmAll(), v:v, sig:sigData(), at:Date.now(), n:(CFG.items||[]).length, mode:ALL()?"all":"item"};
   var b=document.querySelector(".btn[onclick='send()']"); if(b){ b.disabled=true; b.textContent="보내는 중…"; }
   ref.set(row).then(function(){
     var t=new Date().toLocaleString("ko-KR"); try{ localStorage.setItem("proxy_done_"+CFG.vid,t); }catch(e){}
     document.getElementById("app").innerHTML='<div class="card ok"><div style="font-size:48px">✅</div><h2 style="margin:6px 0">위임장을 냈어요</h2><div style="font-size:15px;line-height:1.8">'+esc(nm)+' 님 → 수임인 '+esc(dlg)+'<br>'
-      +CFG.items.map(function(it,i){ return (i+1)+'. '+esc(it.art)+' : <b style="color:'+(V[i]==="찬"?"#1d4ed8":V[i]==="반"?"#dc2626":"#7c3aed")+'">'+(V[i]==="찬"?"찬성":V[i]==="반"?"반대":"수임인에게 맡김")+'</b>'; }).join('<br>')+'</div><div class="note" style="margin-top:14px">이 창은 닫아도 돼요. 고칠 게 있으면 임원에게 말해 주세요.</div></div>';
+      +(ALL()?'<b>총회 안건 일체를 위임했어요</b>':CFG.items.map(function(it,i){ return (i+1)+'. '+esc(it.art)+' : <b style="color:'+(V[i]==="찬"?"#1d4ed8":V[i]==="반"?"#dc2626":"#7c3aed")+'">'+(V[i]==="찬"?"찬성":V[i]==="반"?"반대":"수임인에게 맡김")+'</b>'; }).join('<br>'))+'</div><div class="note" style="margin-top:14px">이 창은 닫아도 돼요. 고칠 게 있으면 임원에게 말해 주세요.</div></div>';
     document.getElementById("app").insertAdjacentHTML("beforeend",'<div style="font-weight:800;margin:14px 2px 4px">📄 낸 위임장</div>'+docHtml(row));
   }).catch(function(e){ if(b){ b.disabled=false; b.textContent="📝 위임장 내기"; } alert("보내지 못했어요 — 잠시 후 다시 해 주세요\n("+(e&&e.message||e)+")"); });
 }
-fbDb.ref("/main/PubCfg/Proxy").once("value").then(function(s){ CFG=s.val(); if(CFG&&CFG.items&&!Array.isArray(CFG.items)) CFG.items=Object.keys(CFG.items).sort(function(a,b){return a-b;}).map(function(k){return CFG.items[k];}); draw(); })
+fbDb.ref("/main/PubCfg/Proxy").once("value").then(function(s){ CFG=s.val(); if(CFG&&!CFG.items) CFG.items=[]; if(CFG&&CFG.items&&!Array.isArray(CFG.items)) CFG.items=Object.keys(CFG.items).sort(function(a,b){return a-b;}).map(function(k){return CFG.items[k];}); draw(); })
   .catch(function(e){ document.getElementById("app").innerHTML='<div class="card ok">불러오지 못했어요 — 잠시 후 다시 열어 주세요</div>'; });
 </script>
 </body></html>
