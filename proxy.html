@@ -49,13 +49,13 @@ input[type=text],input[type=tel]{width:100%;padding:11px;font-size:16px;border:1
 // 📝 위임장 온라인 제출 — 설정: /main/PubCfg/Proxy (관리 화면 🏛 총회 자료 → 📝 위임장 받기)
 //    제출: /main/Mod_Proxy/{key} (새로 쓰기만 가능, 읽기는 관리자만)
 var CFG=null, V={};
-function ALL(){ return !CFG||CFG.mode!=="item"; }   // 기본 = 일체 위임 (찬반 없이 서명만) · "item" = 안건별 찬반
+function ALL(){ return /[?&]m=all\b/.test(location.search)||!!(CFG&&CFG.mode==="all"); }   // 링크 끝 ?m=all = 일체 위임 (찬반 없이 서명만) · 그냥 링크 = 예전 그대로 안건별 찬반
 function esc(s){ return String(s==null?"":s).replace(/[&<>"']/g,function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
 // **글자** = 바뀌는 부분 (현행은 밑줄, 개정안은 빨간 글씨)
 function mark(s,cls){ return esc(s).replace(/\*\*(.+?)\*\*/g,'<span class="'+cls+'">$1</span>').replace(/\n/g,"<br>"); }
 function draw(){
   var A=document.getElementById("app");
-  if(!CFG||(!ALL()&&(!CFG.items||!CFG.items.length))||!CFG.vid){ A.innerHTML='<div class="card ok">지금은 받는 위임장이 없어요.</div>'; return; }
+  if(!CFG||!CFG.vid||(!ALL()&&(!CFG.items||!CFG.items.length))){ A.innerHTML='<div class="card ok">지금은 받는 위임장이 없어요.</div>'; return; }
   if(!CFG.open){ A.innerHTML='<div class="card ok"><b>'+esc(CFG.title||"위임장")+'</b><br><br>위임장 받기가 마감되었어요.</div>'; return; }
   var done=null; try{ done=localStorage.getItem("proxy_done_"+CFG.vid); }catch(e){}
   var h='<div class="card"><h1>위 임 장</h1><div class="sub">'+esc(CFG.org||"")+' '+esc(CFG.title||"")+'</div>'
